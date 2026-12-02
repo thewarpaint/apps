@@ -7,7 +7,7 @@
 // Bump CACHE_NAME whenever sw.js or any precached file changes - the new
 // string is what makes browsers install the update and drop the old cache.
 // Versioned by the PR that ships the change, so two PRs can't collide.
-var CACHE_NAME = 'apps-v21';
+var CACHE_NAME = 'apps-v22';
 
 // How long a page navigation waits on the network before falling back to
 // the cached copy (see the fetch handler).
@@ -25,21 +25,21 @@ var PRECACHE_PATHS = [
   'icons/icon-512.png',
   'icons/apple-touch-icon.png',
 
-  'smoking-log/',
-  'smoking-log/index.html',
-  'smoking-log/manifest.json',
-  'smoking-log/icons/icon.svg',
-  'smoking-log/icons/icon-192.png',
-  'smoking-log/icons/icon-512.png',
-  'smoking-log/icons/apple-touch-icon.png',
+  'smoking/',
+  'smoking/index.html',
+  'smoking/manifest.json',
+  'smoking/icons/icon.svg',
+  'smoking/icons/icon-192.png',
+  'smoking/icons/icon-512.png',
+  'smoking/icons/apple-touch-icon.png',
 
-  'fridge-tracker/',
-  'fridge-tracker/index.html',
-  'fridge-tracker/manifest.json',
-  'fridge-tracker/icons/icon.svg',
-  'fridge-tracker/icons/icon-192.png',
-  'fridge-tracker/icons/icon-512.png',
-  'fridge-tracker/icons/apple-touch-icon.png',
+  'fridge/',
+  'fridge/index.html',
+  'fridge/manifest.json',
+  'fridge/icons/icon.svg',
+  'fridge/icons/icon-192.png',
+  'fridge/icons/icon-512.png',
+  'fridge/icons/apple-touch-icon.png',
 
   'coloring/',
   'coloring/index.html',
@@ -50,6 +50,12 @@ var PRECACHE_PATHS = [
   'coloring/icons/apple-touch-icon.png',
   'coloring/images/true.png',
   'coloring/images/trolls.png',
+
+  // Redirects from the apps' old addresses, so installed apps still open offline.
+  'smoking-log/',
+  'smoking-log/index.html',
+  'fridge-tracker/',
+  'fridge-tracker/index.html',
 
   // Self-hosted so the coloring book's font works offline.
   'vendor/fredoka/fredoka-latin.woff2',

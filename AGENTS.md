@@ -4,11 +4,13 @@ Small single-page apps, each a self-contained `index.html` (inline CSS and JS) i
 
 | Dir | App | Storage |
 |---|---|---|
-| `smoking-log/` | Cigarettes per day, streaks, month heatmap | `localStorage['smoke.log.v1']`: `{"YYYY-MM-DD": count}` |
-| `fridge-tracker/` | Items sorted by expiry, optional photos | `localStorage['fridge.items.v1']`: `[{id, name, photo, exp, added}]`. Photos are JPEG data URLs, so mind the ~5MB quota |
+| `smoking/` | Cigarettes per day, streaks, month heatmap | `localStorage['smoke.log.v1']`: `{"YYYY-MM-DD": count}` |
+| `fridge/` | Items sorted by expiry, optional photos | `localStorage['fridge.items.v1']`: `[{id, name, photo, exp, added}]`. Photos are JPEG data URLs, so mind the ~5MB quota |
 | `coloring/` | Type a name or upload a picture, color it in, add stickers | None. Pictures are saved as PNG downloads |
 
 Never rename a storage key without migrating the data, or users lose it.
+
+`smoking-log/` and `fridge-tracker/` are redirect stubs to the apps' current addresses, and are precached. Keep them: bookmarks and already-installed home-screen apps still use the old URLs, and on iOS reinstalling from a new URL starts with empty storage. Leave the same kind of stub whenever you move an app.
 
 ## Conventions
 - **Relative URLs only.** The site must work at a domain root or under a sub-path such as `/apps/`.
