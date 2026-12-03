@@ -43,8 +43,10 @@ button:focus-visible,input:focus-visible,label.photo:focus-within{outline:2px so
 .date .val{flex:1;text-align:center;line-height:1.2}
 .date .val b{display:block;font-size:16px}.date .val span{font-size:13px;color:var(--mute)}
 .date.off .step,.date .step:disabled{opacity:.35;cursor:default}
-.toggle{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);cursor:pointer;min-height:44px}
-.toggle input{width:20px;height:20px;accent-color:var(--turq)}
+.nodate{width:44px;height:44px;padding:0;flex:none;display:grid;place-items:center;color:var(--mute)}
+.nodate svg{width:24px;height:24px}
+.nodate[aria-pressed="true"]{background:var(--turq);color:#fff}
+@media(max-width:360px){.row{gap:6px}.date{gap:4px}.date .step{width:36px}.date .val b{font-size:15px}.photo{width:56px;height:56px}}
 /* Expiry summary: red = gone bad, orange = expiring in the next 2 days (same rule as the list's colours) */
 .summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
 .summary[hidden]{display:none}
@@ -130,6 +132,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const ICON={
   edit:'<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>',
   del:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  nodate:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/><path d="M3 3l18 18"/></svg>',
   cam:'<svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>'
 };
 
@@ -156,15 +159,15 @@ function controls(row){
     <div class="date"><button type="button" class="step" data-n="-1" aria-label="One day earlier">−</button>
       <div class="val" aria-live="polite"><b></b><span></span></div>
       <button type="button" class="step" data-n="1" aria-label="One day later">+</button></div>
-    <label class="toggle"><input type="checkbox"> No date</label>`;
+    <button type="button" class="nodate" aria-pressed="false" aria-label="No expiry date" title="No expiry date">${ICON.nodate}</button>`;
   const ph=row.querySelector('.photo'),file=ph.querySelector('input'),box=row.querySelector('.date'),
-        chk=row.querySelector('.toggle input'),b=box.querySelector('b'),sp=box.querySelector('span');
+        noDateBtn=row.querySelector('.nodate'),b=box.querySelector('b'),sp=box.querySelector('span');
   const paint=()=>{
     box.classList.toggle('off',st.noDate);
     box.querySelector('[data-n="-1"]').disabled=st.noDate||diff(st.date)<=0;
     b.textContent=st.noDate?'No expiry':fmt(st.date);
     sp.textContent=st.noDate?'':'Expires '+rel(st.date);
-    chk.checked=st.noDate;
+    noDateBtn.setAttribute('aria-pressed',st.noDate);
     ph.querySelectorAll('img,.x').forEach(n=>n.remove());
     ph.querySelector('.ph').hidden=!!st.photo;
     if(st.photo){
@@ -173,7 +176,7 @@ function controls(row){
     }
   };
   box.addEventListener('click',e=>{const n=e.target.closest('.step');if(n&&!n.disabled&&!st.noDate){st.date=shift(st.date,+n.dataset.n);paint()}});
-  chk.addEventListener('change',()=>{st.noDate=chk.checked;paint()});
+  noDateBtn.addEventListener('click',()=>{st.noDate=!st.noDate;paint()});
   ph.addEventListener('click',e=>{if(e.target.closest('.x')){e.preventDefault();st.photo=null;file.value='';paint()}});
   file.addEventListener('change',async()=>{const f=file.files[0];if(f){st.photo=await shrink(f);paint()}});
   return{st,paint,set(v){Object.assign(st,v);paint()},reset(){st.photo=null;st.date=today();st.noDate=false;file.value='';paint()}};
