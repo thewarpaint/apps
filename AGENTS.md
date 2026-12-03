@@ -28,6 +28,7 @@ Plans for work not yet started live in `docs/`. `docs/fridge-notifications-plan.
   - It only handles same-origin requests.
   - Offline, a URL without the trailing slash redirects to the slash form so relative links resolve.
 - **Bump `CACHE_NAME` (`apps-v<PR number>`) in every PR that changes a precached file.** Otherwise users keep getting the old copy.
+  - The index page's footer shows this number ("Apps v26"). It reads it from Cache Storage, falling back to parsing `CACHE_NAME` out of `sw.js` before the service worker has cached anything, so keep the `apps-v<n>` format.
 - **`PRECACHE_PATHS`** must list, for each app: `<app>/`, `index.html`, `manifest.json`, and `icons/{icon.svg,icon-192.png,icon-512.png,apple-touch-icon.png}`, plus any bundled assets such as `coloring/images/*.png`. One failed URL fails the whole install.
 - **Manifests:** the root and each app have their own `manifest.json`, so each app installs separately. Each manifest sets `id`, `start_url` and `scope` to `"./"` and lists the 512px PNG again as maskable.
 - **Icons:** edit `icons/icon.svg`, keep the artwork inside the central ~60% so maskable crops don't cut it, then run `node tools/build-icons.js` (needs Playwright).
