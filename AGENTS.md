@@ -12,6 +12,8 @@ Never rename a storage key without migrating the data, or users lose it.
 
 `smoking-log/` and `fridge-tracker/` are redirect stubs to the apps' current addresses, and are precached. Keep them: bookmarks and already-installed home-screen apps still use the old URLs, and on iOS reinstalling from a new URL starts with empty storage. Leave the same kind of stub whenever you move an app.
 
+Plans for work not yet started live in `docs/`. `docs/fridge-notifications-plan.md` covers daily expiry notifications for Fridge: Firebase, Cloudflare and no-server options, plus open decisions. It isn't implemented yet, so read it before starting that work.
+
 ## Conventions
 - **Relative URLs only.** The site must work at a domain root or under a sub-path such as `/apps/`.
 - **No cross-origin requests.** Vendor anything external into `vendor/`, with its license. Fredoka lives in `vendor/fredoka/` (SIL OFL).
