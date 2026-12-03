@@ -70,6 +70,20 @@ li.bad .when{color:var(--redText)}li.soon .when{color:var(--orange)}
 .acts{display:flex;gap:6px;flex:none}
 .icon{width:44px;padding:0;display:grid;place-items:center}
 .icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* History: the last 10 removed items, collapsed under a small button */
+.hist{margin-top:20px}
+.hist[hidden]{display:none}
+.histBtn{min-height:32px;padding:4px 10px;font-size:14px;color:var(--mute);background:none;display:inline-flex;align-items:center;gap:6px}
+.histBtn:hover{background:var(--card)}
+.histBtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.histBtn[aria-expanded="true"] svg{transform:rotate(180deg)}
+#histList{margin-top:8px}
+#histList[hidden]{display:none}
+li.past{border-left-color:var(--card2);padding:8px 10px}
+li.past .thumb{width:40px;height:40px;font-size:16px}
+li.past .name{color:var(--mute)}
+li.past .icon{width:40px;min-height:40px;height:40px}
+@media(prefers-reduced-motion:reduce){.histBtn svg{transition:none}}
 .empty{text-align:center;color:var(--mute);padding:40px 16px;background:var(--card);border-radius:6px}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet.open{display:flex}
@@ -105,6 +119,12 @@ button.thumb img{width:100%;height:100%;object-fit:cover;display:block}
   </div>
   <div class="bar"><span id="count"></span></div>
   <ul id="list"></ul>
+  <section class="hist" id="hist" hidden>
+    <button type="button" class="histBtn" id="histBtn" aria-expanded="false" aria-controls="histList">
+      <span id="histLabel">History</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <ul id="histList" hidden aria-label="Recently removed items"></ul>
+  </section>
   <p class="warn" id="storeWarn" hidden>Storage is unavailable here, so items won't be kept after you close the page.</p>
 </main>
 
@@ -131,6 +151,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ICON={
   edit:'<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>',
+  restore:'<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>',
+  forget:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   del:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
   nodate:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/><path d="M3 3l18 18"/></svg>',
   cam:'<svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>'
@@ -150,6 +172,25 @@ const rel=s=>{const n=diff(s);if(n===0)return'today';if(n===1)return'tomorrow';i
 let items=[],canStore=true;
 try{items=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(items))items=[]}catch(e){canStore=false}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(items));return true}catch(e){canStore=false;$('storeWarn').hidden=false;return false}};
+
+/* ---- history: the last HIST_MAX removed items, newest first ---- */
+const HKEY='fridge.history.v1',HIST_MAX=10;
+let hist=[],histOpen=false;
+try{hist=JSON.parse(localStorage.getItem(HKEY)||'[]');if(!Array.isArray(hist))hist=[]}catch(e){hist=[]}
+const saveHist=()=>{
+  try{localStorage.setItem(HKEY,JSON.stringify(hist))}
+  catch(e){ // storage full: keep the history, just without its photos
+    hist=hist.map(h=>({...h,photo:null}));
+    try{localStorage.setItem(HKEY,JSON.stringify(hist))}catch(e2){}
+  }
+};
+// Returns the entries pushed past the limit (deleted for good), so Undo can bring them back.
+function remember(item){
+  hist.unshift({...item,deleted:Date.now()});
+  const dropped=hist.splice(HIST_MAX);
+  saveHist();
+  return dropped;
+}
 if(!canStore)$('storeWarn').hidden=false;
 
 /* ---- reusable photo + date controls ---- */
@@ -221,6 +262,23 @@ function render(){
       <div class="acts"><button class="icon" data-edit="${esc(i.id)}" aria-label="Update ${esc(i.name)}">${ICON.edit}</button>
       <button class="icon" data-del="${esc(i.id)}" aria-label="Remove ${esc(i.name)}">${ICON.del}</button></div></li>`;
   }).join(''):`<div class="empty">Your fridge is empty. Add the first item above.</div>`;
+  renderHist();
+}
+function renderHist(){
+  $('hist').hidden=!hist.length;
+  $('histLabel').textContent=`History (${hist.length})`;
+  $('histBtn').setAttribute('aria-expanded',histOpen);
+  $('histList').hidden=!histOpen;
+  if(!histOpen)return;
+  $('histList').innerHTML=hist.map(h=>{
+    const gone=new Date(h.deleted),removed='Removed '+rel(iso(gone));
+    const exp=h.exp?(diff(h.exp)<0?`expired ${fmt(h.exp)}`:`expires ${fmt(h.exp)}`):'no expiry date';
+    const th=h.photo?`<div class="thumb" aria-hidden="true"><img alt="" src="${esc(h.photo)}" style="width:100%;height:100%;object-fit:cover;border-radius:4px"></div>`
+                    :`<div class="thumb" aria-hidden="true">${esc((h.name.trim()[0]||'?').toUpperCase())}</div>`;
+    return `<li class="past">${th}<div class="info"><div class="name">${esc(h.name)}</div><div class="when">${esc(removed)} · ${esc(exp)}</div></div>
+      <div class="acts"><button class="icon" data-restore="${esc(h.id)}" aria-label="Put ${esc(h.name)} back in the fridge" title="Put back">${ICON.restore}</button>
+      <button class="icon" data-forget="${esc(h.id)}" aria-label="Delete ${esc(h.name)} from history" title="Delete for good">${ICON.forget}</button></div></li>`;
+  }).join('');
 }
 
 /* ---- add ---- */
@@ -234,14 +292,14 @@ $('addForm').addEventListener('submit',e=>{
 });
 
 /* ---- list actions ---- */
-let last=null,tt;
+let last=null,lastDropped=[],tt;
 function toast(msg,canUndo){
   $('toastMsg').textContent=msg;$('undo').hidden=!canUndo;
   $('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),4000);
 }
 $('list').addEventListener('click',e=>{
   const d=e.target.closest('[data-del]'),u=e.target.closest('[data-edit]');
-  if(d){const i=items.findIndex(x=>x.id===d.dataset.del);if(i<0)return;last=items[i];items.splice(i,1);save();render();toast(`Removed ${last.name}`,true)}
+  if(d){const i=items.findIndex(x=>x.id===d.dataset.del);if(i<0)return;last=items[i];items.splice(i,1);save();lastDropped=remember(last);render();toast(`Removed ${last.name}`,true)}
   if(u)openEdit(u.dataset.edit);
   const v=e.target.closest('[data-view]');
   if(v){const it=items.find(x=>x.id===v.dataset.view);if(it&&it.photo){
@@ -250,7 +308,25 @@ $('list').addEventListener('click',e=>{
 const closeView=()=>{$('viewer').classList.remove('open');$('viewImg').removeAttribute('src')};
 $('viewer').addEventListener('click',closeView);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('viewer').classList.contains('open'))closeView()});
-$('undo').addEventListener('click',()=>{if(last){items.push(last);last=null;save();render()}$('toast').classList.remove('show')});
+$('undo').addEventListener('click',()=>{
+  if(last){
+    items.push(last);save();
+    hist=hist.filter(h=>h.id!==last.id).concat(lastDropped).slice(0,HIST_MAX);saveHist();
+    last=null;lastDropped=[];render();
+  }
+  $('toast').classList.remove('show');
+});
+$('histBtn').addEventListener('click',()=>{histOpen=!histOpen;renderHist()});
+$('histList').addEventListener('click',e=>{
+  const r=e.target.closest('[data-restore]'),f=e.target.closest('[data-forget]');
+  if(r){
+    const h=hist.find(x=>x.id===r.dataset.restore);if(!h)return;
+    const {deleted,...item}=h;
+    if(!items.some(x=>x.id===item.id))items.push(item);
+    hist=hist.filter(x=>x!==h);save();saveHist();last=null;render();toast(`Put ${item.name} back`,false);
+  }
+  if(f){hist=hist.filter(x=>x.id!==f.dataset.forget);saveHist();renderHist();if(!hist.length)histOpen=false;}
+});
 
 /* ---- edit ---- */
 const ed=controls($('editRow'));let editing=null;

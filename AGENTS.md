@@ -5,7 +5,7 @@ Small single-page apps, each a self-contained `index.html` (inline CSS and JS) i
 | Dir | App | Storage |
 |---|---|---|
 | `smoking/` | Cigarettes per day, streaks, month heatmap | `localStorage['smoke.log.v1']`: `{"YYYY-MM-DD": count}` |
-| `fridge/` | Items sorted by expiry, optional photos, a summary of gone-bad and expiring-in-2-days counts | `localStorage['fridge.items.v1']`: `[{id, name, photo, exp, added}]`. Photos are JPEG data URLs, so mind the ~5MB quota |
+| `fridge/` | Items sorted by expiry, optional photos, a summary of gone-bad and expiring-in-2-days counts, and a collapsed history of the last 10 removed items (restore or delete for good) | `localStorage['fridge.items.v1']`: `[{id, name, photo, exp, added}]`. Photos are JPEG data URLs, so mind the ~5MB quota. `localStorage['fridge.history.v1']`: the same items plus `deleted` (timestamp), newest first, capped at 10. If saving it hits the quota, history drops its photos and keeps the entries |
 | `temperature/` | Celsius ↔ Fahrenheit, with a vertical climate colour scale (-30 to 45 °C) marking the value | `localStorage['temp.last.v1']`: `{c}`, the last value in °C |
 | `coloring/` | Type a name or upload a picture, color it in, add stickers | None. Pictures are saved as PNG downloads |
 
