@@ -19,11 +19,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-ap
 main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
 h1{font-size:28px;line-height:1.1;margin:4px 0 16px;font-weight:700}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-a{display:block;background:var(--card);border-radius:6px;padding:14px;border-left:4px solid var(--turq);color:inherit;text-decoration:none}
-a:hover{background:var(--card2)}
-a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-b{display:block;font-weight:600}
-span{font-size:14px;color:var(--mute)}
+li a{display:block;background:var(--card);border-radius:6px;padding:14px;border-left:4px solid var(--turq);color:inherit;text-decoration:none}
+li a:hover{background:var(--card2)}
+li a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+li b{display:block;font-weight:600}
+li span{font-size:14px;color:var(--mute)}
+footer{margin-top:24px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -35,7 +36,30 @@ span{font-size:14px;color:var(--mute)}
     <li><a href="temperature/"><b>Temperature</b><span>Convert between Celsius and Fahrenheit, with a colour scale.</span></a></li>
     <li><a href="coloring/"><b>Name coloring book</b><span>Type a name and color it in, with stickers.</span></a></li>
   </ul>
+  <footer><span id="version">Apps</span></footer>
 </main>
+<script>
+// Footer version, like metrordle: the service worker's cache is named
+// apps-v<n> (CACHE_NAME in sw.js), so read it from Cache Storage, which is the
+// version actually being served (the highest, if an update left two). Before
+// the service worker has made its cache (first visit), read CACHE_NAME from
+// sw.js instead.
+{
+  const el = document.getElementById("version");
+  const fromCache = () => ("caches" in window ? caches.keys() : Promise.resolve([]))
+    .then(keys => keys.map(k => /^apps-v(\d+)$/.exec(k)).filter(Boolean).map(m => +m[1]).sort((a, b) => a - b).pop());
+  const fromFile = () => fetch("sw.js", { cache: "no-store" })
+    .then(r => r.ok ? r.text() : "")
+    .then(t => { const m = /CACHE_NAME\s*=\s*['"]apps-v(\d+)['"]/.exec(t); return m ? +m[1] : undefined; });
+  const show = () => fromCache()
+    .then(v => v !== undefined ? v : fromFile())
+    .then(v => { if (v !== undefined) el.textContent = "Apps v" + v; })
+    .catch(() => {});
+  show();
+  // A newly activated version takes over the page: show its number.
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("controllerchange", show);
+}
+</script>
 <script>
 // Offline support: one service worker for the whole site (see sw.js).
 if ("serviceWorker" in navigator) {
