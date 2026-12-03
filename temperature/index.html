@@ -38,7 +38,10 @@ button,input{font:inherit;color:inherit}
 .sign{flex:none;width:40px;height:30px;border:0;border-radius:6px;background:var(--card2);font-size:18px;line-height:1;cursor:pointer}
 
 /* The colour scale: hot at the top, cold at the bottom */
-.scale{flex:1;min-height:260px;display:grid;grid-template-columns:1fr 56px 1fr;gap:16px;padding:8px 0}
+.scale{flex:1;min-height:260px;display:grid;grid-template-columns:1fr 56px 1fr;gap:16px;padding:8px 0;
+  touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none}
+.bar:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
+.scale.drag .marker{transition:none}
 .ticks{position:relative;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .ticks span{position:absolute;transform:translateY(-50%);white-space:nowrap}
 .ticks.c span{right:0}.ticks.f span{left:0}
@@ -83,21 +86,23 @@ button,input{font:inherit;color:inherit}
     </div>
   </div>
 
-  <div class="scale" aria-hidden="true">
-    <div class="ticks c" id="ticksC"></div>
-    <div class="bar" id="bar">
+  <div class="scale" id="scale">
+    <div class="ticks c" id="ticksC" aria-hidden="true"></div>
+    <div class="bar" id="bar" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Temperature"
+         aria-valuemin="-30" aria-valuemax="45">
       <div class="marker" id="marker" hidden><span class="off" id="off" hidden></span></div>
     </div>
-    <div class="ticks f" id="ticksF"></div>
+    <div class="ticks f" id="ticksF" aria-hidden="true"></div>
   </div>
-  <p class="hint" id="hint">Type in either box.</p>
+  <p class="hint" id="hint">Type in either box, or drag the scale.</p>
 </main>
 
 <script>
 {
 const KEY = "temp.last.v1";
 const $ = id => document.getElementById(id);
-const c = $("c"), f = $("f");
+const c = $("c"), f = $("f"), bar = $("bar"), scale = $("scale");
+let unit = "c"; // the unit last typed in: the scale snaps to whole degrees of it
 
 // Climate range shown on the scale, and its colours (°C stops, cold to hot).
 const MIN = -30, MAX = 45;
@@ -135,7 +140,8 @@ function show(tc) {
   if (tc === null) {
     marker.hidden = true;
     document.documentElement.style.setProperty("--marker", "#ecf0f1");
-    $("hint").textContent = "Type in either box.";
+    $("hint").textContent = "Type in either box, or drag the scale.";
+    bar.removeAttribute("aria-valuenow"); bar.removeAttribute("aria-valuetext");
     return;
   }
   const col = colorAt(tc);
@@ -146,6 +152,8 @@ function show(tc) {
   off.className = "off " + (tc > MAX ? "up" : "down");
   off.textContent = tc > MAX ? "▲ hotter" : "▼ colder";
   $("hint").textContent = `${fmt(tc)} °C = ${fmt(toF(tc))} °F`;
+  bar.setAttribute("aria-valuenow", Math.round(Math.min(MAX, Math.max(MIN, tc))));
+  bar.setAttribute("aria-valuetext", $("hint").textContent);
 }
 
 // ---- inputs ----
@@ -153,15 +161,29 @@ function show(tc) {
 function update(from) {
   const src = from === "c" ? c : f, dst = from === "c" ? f : c;
   const v = src.value.trim() === "" ? NaN : Number(src.value);
+  unit = from;
   if (!Number.isFinite(v)) {
-    if (src.value === "") dst.value = "";
+    if (src.value === "") { dst.value = ""; remember(null); }
     show(src.value === "" ? null : current());
     return;
   }
   const tc = from === "c" ? v : toC(v);
   dst.value = fmt(from === "c" ? toF(v) : toC(v));
   show(tc);
+  remember(tc);
+}
+// Remember the value, and put it in the address (#c=27&f=80.6) so it can be shared.
+// replaceState, so typing doesn't add a Back-button entry per keystroke.
+function remember(tc) {
   try { localStorage.setItem(KEY, JSON.stringify({ c: tc })); } catch (e) {}
+  try { history.replaceState(null, "", tc === null ? location.pathname + location.search : `#c=${fmt(tc)}&f=${fmt(toF(tc))}`); } catch (e) {}
+}
+// Set both boxes from a temperature in °C (the scale, the address, the start).
+function setC(tc, exactF) {
+  c.value = fmt(tc);
+  f.value = exactF !== undefined ? fmt(exactF) : fmt(toF(tc));
+  show(tc);
+  remember(tc);
 }
 function current() { const v = Number(c.value); return c.value !== "" && Number.isFinite(v) ? v : null; }
 
@@ -176,11 +198,57 @@ document.querySelectorAll(".sign").forEach(b => b.addEventListener("click", () =
 // Select the whole number on focus, so typing replaces it.
 [c, f].forEach(el => el.addEventListener("focus", () => setTimeout(() => el.select(), 0)));
 
-// ---- start: last value, or 20 °C ----
-let start = 20;
-try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && Number.isFinite(s.c)) start = s.c; } catch (e) {}
-c.value = fmt(start);
-update("c");
+// Enter ("Done" on phones) and tapping anywhere outside the boxes hide the keyboard.
+[c, f].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") el.blur(); }));
+document.addEventListener("pointerdown", e => {
+  const a = document.activeElement;
+  if (a && (a === c || a === f) && !e.target.closest("input, .sign")) a.blur();
+});
+
+// ---- the scale is a slider: tap or drag it, or use the arrow keys ----
+// It snaps to whole degrees of the unit last typed in.
+function fromScale(tc) {
+  tc = Math.min(MAX, Math.max(MIN, tc));
+  if (unit === "f") { const tf = Math.round(toF(tc)); setC(toC(tf), tf); }
+  else setC(Math.round(tc));
+}
+const atY = y => { const r = bar.getBoundingClientRect(); return MAX - (y - r.top) / r.height * (MAX - MIN); };
+let dragging = false;
+scale.addEventListener("pointerdown", e => {
+  dragging = true;
+  scale.classList.add("drag");
+  scale.setPointerCapture(e.pointerId);
+  fromScale(atY(e.clientY));
+});
+scale.addEventListener("pointermove", e => { if (dragging) fromScale(atY(e.clientY)); });
+const stop = () => { dragging = false; scale.classList.remove("drag"); };
+scale.addEventListener("pointerup", stop);
+scale.addEventListener("pointercancel", stop);
+bar.addEventListener("keydown", e => {
+  const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+  const now = current() ?? 20;
+  if (e.key === "Home") return e.preventDefault(), fromScale(MIN);
+  if (e.key === "End") return e.preventDefault(), fromScale(MAX);
+  if (!step) return;
+  e.preventDefault();
+  if (unit === "f") { const tf = Math.round(toF(now)) + step; setC(toC(tf), tf); }
+  else setC(Math.round(now) + step);
+});
+
+// ---- start: the address (#c=…&f=…), else the last value, else 20 °C ----
+function fromHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const hc = h.get("c"), hf = h.get("f");
+  if (hc !== null && hc !== "" && Number.isFinite(+hc)) { unit = "c"; setC(+hc); return true; }
+  if (hf !== null && hf !== "" && Number.isFinite(+hf)) { unit = "f"; setC(toC(+hf), +hf); return true; }
+  return false;
+}
+addEventListener("hashchange", () => { if (!fromHash()) remember(current()); }); // an invalid address is put back
+if (!fromHash()) {
+  let start = 20;
+  try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && Number.isFinite(s.c)) start = s.c; } catch (e) {}
+  setC(start);
+}
 }
 </script>
 <script>
