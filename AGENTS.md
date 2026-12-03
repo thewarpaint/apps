@@ -5,7 +5,7 @@ Small single-page apps, each a self-contained `index.html` (inline CSS and JS) i
 | Dir | App | Storage |
 |---|---|---|
 | `smoking/` | Cigarettes per day, streaks, month heatmap | `localStorage['smoke.log.v1']`: `{"YYYY-MM-DD": count}` |
-| `fridge/` | Items sorted by expiry, optional photos | `localStorage['fridge.items.v1']`: `[{id, name, photo, exp, added}]`. Photos are JPEG data URLs, so mind the ~5MB quota |
+| `fridge/` | Items sorted by expiry, optional photos, a summary of gone-bad and expiring-in-2-days counts | `localStorage['fridge.items.v1']`: `[{id, name, photo, exp, added}]`. Photos are JPEG data URLs, so mind the ~5MB quota |
 | `coloring/` | Type a name or upload a picture, color it in, add stickers | None. Pictures are saved as PNG downloads |
 
 Never rename a storage key without migrating the data, or users lose it.
