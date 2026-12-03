@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Medicines</title>
+<meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e2b37" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Medicines">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+/* VOICE everyday: calm, clear, no alarm colours except for missed doses
+   IDEA a weekly pill organizer: one compartment per dose, filled when taken
+   PICTURE today's doses as large tappable compartments; the week as rows of small ones
+   COLOUR midnight/white ground, slate cards, turquoise for taken, amber for due, one colour per medicine
+   TYPE system sans, heavy hanging times
+   LAYOUT one column up to 640px: today first, the week under it, the medicine list last */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f5f7,#1e2b37);--card:light-dark(#ffffff,#2c3e50);--card2:light-dark(#e8edf1,#34495e);
+  --ink:light-dark(#18232e,#ecf0f1);--mute:light-dark(#5d6b78,#95a5a6);--line:light-dark(#d5dde4,#3d5166);
+  --take:#1abc9c;--take2:#16a085;--due:#e67e22;--miss:light-dark(#c0392b,#ff7b6e);--focus:#3498db}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding-block:20px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+h1{font-size:32px;line-height:1.05;letter-spacing:-.02em;margin:0}
+h2{font-size:18px;margin:0}
+.sub{color:var(--mute);margin:4px 0 0}
+button,input{font:inherit;color:inherit}
+button{border:0;border-radius:8px;background:var(--card2);min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.primary{background:var(--take);color:#fff;font-weight:600}
+.card{background:var(--card);border-radius:12px;padding:14px}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+.count{color:var(--mute);font-size:14px;white-space:nowrap}
+.sample{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--card2);border-radius:10px;padding:8px 8px 8px 12px;font-size:14px;margin:0}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+
+/* today: one compartment per dose */
+.doses{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.dose{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:64px;padding:10px 12px;text-align:left;border:2px solid transparent;background:var(--card2)}
+.dose .t{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:4.2em}
+.dose .n{display:flex;align-items:center;gap:8px;font-weight:600;overflow-wrap:break-word}
+.dose .s{font-size:14px;color:var(--mute);white-space:nowrap}
+.dose .box{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;flex:none}
+.dose .box svg{width:18px;height:18px;opacity:0}
+.dose.due{border-color:var(--due)}.dose.due .s{color:var(--due)}
+.dose[aria-pressed="true"]{background:color-mix(in srgb,var(--take) 18%,var(--card))}
+.dose[aria-pressed="true"] .box{background:var(--take);border-color:var(--take);color:#fff}
+.dose[aria-pressed="true"] .box svg{opacity:1}
+.empty{color:var(--mute);margin:4px 0;font-size:15px}
+
+/* the week: newest day first, a strip of compartments per day */
+.week{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.day{display:grid;grid-template-columns:6.5em minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.day:first-child{border-top:0}
+.day .d{font-weight:600;font-size:15px;line-height:1.2}
+.day .d small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.slots{display:flex;flex-wrap:wrap;gap:6px}
+.slot{width:26px;height:26px;border-radius:7px;border:2px solid var(--c);display:grid;place-items:center}
+.slot.taken{background:var(--c)}
+.slot.missed{border-style:dashed;opacity:.7}
+.slot.later{opacity:.45}
+.slot svg{width:14px;height:14px;color:#fff}
+.slot.missed svg{color:var(--miss)}
+.day .tally{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.day .tally.full{color:var(--take)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:13px;color:var(--mute)}
+.legend span{display:flex;align-items:center;gap:6px}
+
+/* medicines */
+.meds{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.med{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px;background:var(--card2);border-radius:8px}
+.med b{display:block;overflow-wrap:break-word}
+.med small{color:var(--mute);font-size:14px}
+.slot-ed{list-style:none;margin-top:-8px}
+form{display:grid;gap:14px;margin-top:12px;padding-top:14px;border-top:1px solid var(--line)}
+.slot-ed form{margin:0 0 4px;padding:14px 12px;border:2px solid var(--take);border-top:0;border-radius:0 0 8px 8px;background:var(--card)}
+.med.editing{border-radius:8px 8px 0 0;box-shadow:inset 0 0 0 2px var(--take);clip-path:inset(0 0 -2px 0)}
+.med.editing [data-edit]{visibility:hidden}
+label.f{display:grid;gap:6px;font-weight:600;font-size:15px}
+.text{height:48px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+legend{font-weight:600;font-size:15px;padding:0;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:0 12px;border:1px solid var(--line);background:var(--bg)}
+.chip[aria-pressed="true"]{background:var(--take);border-color:var(--take);color:#fff;font-weight:600}
+.dayChip{width:44px;padding:0}
+.link{background:none;min-height:32px;padding:0 6px;color:var(--take2);font-size:14px;text-decoration:underline}
+:root:not([data-theme=light]) .link{color:light-dark(var(--take2),var(--take))}
+.timeRow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.timeRow input{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:16px}
+.tchip{display:inline-flex;align-items:center;gap:2px;min-height:40px;padding:0 4px 0 12px;border-radius:999px;background:var(--card2);font-variant-numeric:tabular-nums}
+.tchip button{min-height:32px;width:32px;padding:0;background:none;font-size:18px}
+.err{color:var(--miss);font-size:14px;margin:0}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions .primary{flex:1}
+.danger{color:var(--miss)}
+.danger.armed{background:var(--miss);color:#fff}
+@media(max-width:420px){.day{grid-template-columns:5.2em minmax(0,1fr) auto;gap:8px}.dose{gap:10px;padding:10px}.dose .t{font-size:18px;min-width:0}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Medicines</h1>
+    <p class="sub" id="todayLine"></p>
+  </header>
+
+  <p class="sample" id="sample" hidden><span>These are sample medicines and doses.</span><button type="button" id="startEmpty">Start empty</button></p>
+
+  <section class="card" aria-labelledby="todayH">
+    <div class="head"><h2 id="todayH">Today</h2><span class="count" id="todayCount"></span></div>
+    <ul class="doses" id="doses"></ul>
+    <p class="empty" id="dosesEmpty" hidden>Nothing scheduled today.</p>
+  </section>
+
+  <section class="card" aria-labelledby="weekH">
+    <div class="head"><h2 id="weekH">Last 7 days</h2></div>
+    <ol class="week" id="week"></ol>
+    <div class="legend" aria-hidden="true">
+      <span><i class="slot taken" style="--c:var(--take)"></i>taken</span>
+      <span><i class="slot missed" style="--c:var(--mute)"></i>missed</span>
+      <span><i class="slot later" style="--c:var(--mute)"></i>later today</span>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="medsH">
+    <div class="head"><h2 id="medsH">Your medicines</h2><button type="button" id="addMed">Add medicine</button></div>
+    <ul class="meds" id="meds"></ul>
+    <p class="empty" id="medsEmpty" hidden>No medicines yet. Add one to start tracking.</p>
+    <form id="editor" hidden autocomplete="off">
+      <label class="f">Name<input class="text" id="medName" maxlength="40" placeholder="e.g. Vitamin D, 1000 IU"></label>
+      <fieldset>
+        <legend>Days</legend>
+        <div class="chips" id="dayChips"></div>
+        <div class="chips"><button type="button" class="link" data-preset="all">Every day</button><button type="button" class="link" data-preset="week">Weekdays</button><button type="button" class="link" data-preset="end">Weekends</button></div>
+      </fieldset>
+      <fieldset>
+        <legend>Times</legend>
+        <div class="chips" id="timeChips"></div>
+        <div class="timeRow">
+          <input type="time" id="newTime" value="08:00" aria-label="Time to add">
+          <button type="button" id="addTime">Add time</button>
+        </div>
+        <div class="chips" id="quickTimes"></div>
+      </fieldset>
+      <p class="err" id="err" hidden></p>
+      <div class="actions">
+        <button type="submit" class="primary" id="saveMed">Save</button>
+        <button type="button" id="cancelMed">Cancel</button>
+        <button type="button" class="danger" id="delMed" hidden>Delete</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<script>
+{
+const KEY = "meds.v1";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const COLORS = ["#3498db", "#9b59b6", "#e67e22", "#e84393", "#2ecc71", "#f1c40f", "#16a085", "#e74c3c"];
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];                 // Monday first
+const DAY_NAME = d => new Date(2024, 0, 7 + d).toLocaleDateString(undefined, { weekday: "short" }); // 2024-01-07 was a Sunday
+const QUICK = ["08:00", "13:00", "20:00", "22:00"];
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+
+/* ---- dates (local) ---- */
+const pad = n => String(n).padStart(2, "0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const back = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; };
+const mins = t => +t.slice(0, 2) * 60 + +t.slice(3);
+const nowMins = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const showTime = t => new Date(2024, 0, 1, +t.slice(0, 2), +t.slice(3)).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const clock = ms => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+/* ---- state: { meds:[{id,name,days:[0-6],times:["HH:MM"],color}], log:{date:{"id@HH:MM":{at,name,color}}}, sample } ---- */
+let state;
+function sampleState() {
+  const meds = [
+    { id: "s1", name: "Vitamin D", days: [0, 1, 2, 3, 4, 5, 6], times: ["08:00"], color: COLORS[5] },
+    { id: "s2", name: "Ibuprofen 400 mg", days: [1, 2, 3, 4, 5], times: ["08:00", "20:00"], color: COLORS[0] },
+    { id: "s3", name: "Allergy tablet", days: [0, 1, 2, 3, 4, 5, 6], times: ["22:00"], color: COLORS[1] }
+  ];
+  const log = {}, skip = new Set(["2:s2@20:00", "4:s1@08:00", "5:s3@22:00"]);
+  for (let n = 1; n < 7; n++) {
+    const d = back(n), day = iso(d);
+    for (const m of meds) if (m.days.includes(d.getDay())) for (const t of m.times) {
+      if (skip.has(`${n}:${m.id}@${t}`)) continue;
+      (log[day] ||= {})[`${m.id}@${t}`] = { at: d.setHours(+t.slice(0, 2), +t.slice(3) + 7), name: m.name, color: m.color };
+    }
+  }
+  return { meds, log, sample: true };
+}
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); state = s && Array.isArray(s.meds) && s.log ? s : sampleState(); }
+catch (e) { state = sampleState(); }
+function save() {
+  const keep = iso(back(60));                        // keep about two months of log
+  for (const d of Object.keys(state.log)) if (d < keep) delete state.log[d];
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+/* the doses for one date: today's schedule, plus anything logged that the schedule no longer has */
+function slotsFor(date) {
+  const day = iso(date), logged = state.log[day] || {}, out = [], seen = new Set();
+  for (const m of state.meds) if (m.days.includes(date.getDay())) for (const t of m.times) {
+    const k = `${m.id}@${t}`; seen.add(k);
+    out.push({ k, t, name: m.name, color: m.color, taken: logged[k] });
+  }
+  for (const [k, v] of Object.entries(logged)) if (!seen.has(k)) out.push({ k, t: k.split("@")[1], name: v.name, color: v.color, taken: v });
+  return out.sort((a, b) => mins(a.t) - mins(b.t) || a.name.localeCompare(b.name));
+}
+
+/* ---- render ---- */
+function render() {
+  const now = new Date(), today = slotsFor(back(0)), nm = nowMins();
+  $("todayLine").textContent = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  $("sample").hidden = !state.sample;
+  const taken = today.filter(s => s.taken).length;
+  $("todayCount").textContent = today.length ? `${taken} of ${today.length} taken` : "";
+  $("dosesEmpty").hidden = !!today.length;
+  $("doses").innerHTML = today.map(s => {
+    const due = !s.taken && mins(s.t) <= nm;
+    const st = s.taken ? `Taken ${clock(s.taken.at)}` : due ? "Due" : "Later";
+    return `<li><button type="button" class="dose${due ? " due" : ""}" data-k="${esc(s.k)}" aria-pressed="${!!s.taken}"
+      aria-label="${esc(s.name)} at ${esc(showTime(s.t))}: ${esc(st)}">
+      <span class="t">${esc(showTime(s.t))}</span>
+      <span><span class="n"><i class="dot" style="background:${esc(s.color)}"></i>${esc(s.name)}</span><span class="s">${esc(st)}</span></span>
+      <span class="box">${CHECK}</span></button></li>`;
+  }).join("");
+
+  $("week").innerHTML = Array.from({ length: 7 }, (_, n) => {
+    const d = back(n), slots = slotsFor(d), got = slots.filter(s => s.taken).length;
+    const label = n === 0 ? "Today" : n === 1 ? "Yesterday" : d.toLocaleDateString(undefined, { weekday: "long" });
+    const cells = slots.map(s => {
+      const cls = s.taken ? "taken" : n === 0 && mins(s.t) > nm ? "later" : "missed";
+      const word = { taken: "taken", later: "later today", missed: "missed" }[cls];
+      return `<i class="slot ${cls}" style="--c:${esc(s.color)}" title="${esc(showTime(s.t))} ${esc(s.name)}: ${word}" role="img" aria-label="${esc(showTime(s.t))} ${esc(s.name)}, ${word}">${cls === "taken" ? CHECK : cls === "missed" ? CROSS : ""}</i>`;
+    }).join("");
+    return `<li class="day"><span class="d">${esc(label)}<small>${esc(d.toLocaleDateString(undefined, { month: "short", day: "numeric" }))}</small></span>
+      <span class="slots">${cells || '<span class="count">Nothing scheduled</span>'}</span>
+      <span class="tally${slots.length && got === slots.length ? " full" : ""}">${slots.length ? `${got}/${slots.length}` : ""}</span></li>`;
+  }).join("");
+
+}
+function renderMeds() {
+  editorHome.appendChild(editorForm);   // take the editor out of the list before it's redrawn
+  $("medsEmpty").hidden = !!state.meds.length;
+  $("meds").innerHTML = state.meds.map(m => {
+    const days = m.days.length === 7 ? "Every day" : DAY_ORDER.filter(d => m.days.includes(d)).map(DAY_NAME).join(", ");
+    return `<li class="med${editing === m ? " editing" : ""}"><i class="dot" style="background:${esc(m.color)}"></i>
+      <span><b>${esc(m.name)}</b><small>${esc(days)} · ${esc(m.times.map(showTime).join(", "))}</small></span>
+      <button type="button" data-edit="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">Edit</button></li>`;
+  }).join("");
+  placeEditor();
+}
+// The editor opens inline: right under the medicine being edited, or at the end of the list for a new one.
+const editorForm = $("editor"), editorHome = editorForm.parentNode;
+function placeEditor() {
+  const form = editorForm;
+  if (form.hidden) return;
+  const slot = document.createElement("li");
+  slot.className = "slot-ed";
+  slot.appendChild(form);
+  const row = editing && $("meds").querySelector(`[data-edit="${CSS.escape(editing.id)}"]`)?.closest("li");
+  if (row) row.after(slot); else $("meds").appendChild(slot);
+}
+
+/* ---- one tap: taken / not taken, for today ---- */
+$("doses").addEventListener("click", e => {
+  const b = e.target.closest("[data-k]"); if (!b) return;
+  const day = iso(back(0)), k = b.dataset.k, logged = (state.log[day] ||= {});
+  if (logged[k]) delete logged[k];
+  else { const s = slotsFor(back(0)).find(x => x.k === k); logged[k] = { at: Date.now(), name: s.name, color: s.color }; }
+  save(); render();
+  document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus();
+});
+$("startEmpty").addEventListener("click", () => { state = { meds: [], log: {}, sample: false }; save(); closeEditor(); render(); });
+
+/* ---- editor ---- */
+let editing = null, draft = null, armed = false;
+$("dayChips").innerHTML = DAY_ORDER.map(d => `<button type="button" class="chip dayChip" data-day="${d}" aria-pressed="false">${esc(DAY_NAME(d))}</button>`).join("");
+$("quickTimes").innerHTML = QUICK.map(t => `<button type="button" class="chip" data-quick="${t}" aria-pressed="false">${esc(showTime(t))}</button>`).join("");
+function paintEditor() {
+  document.querySelectorAll("[data-day]").forEach(b => b.setAttribute("aria-pressed", draft.days.includes(+b.dataset.day)));
+  document.querySelectorAll("[data-quick]").forEach(b => b.setAttribute("aria-pressed", draft.times.includes(b.dataset.quick)));
+  $("timeChips").innerHTML = draft.times.map(t => `<span class="tchip">${esc(showTime(t))}<button type="button" data-rm="${t}" aria-label="Remove ${esc(showTime(t))}">×</button></span>`).join("")
+    || '<span class="count">No times yet</span>';
+  $("delMed").hidden = !editing; $("delMed").classList.toggle("armed", armed);
+  $("delMed").textContent = armed ? "Tap again to delete" : "Delete";
+}
+function openEditor(m) {
+  editing = m || null; armed = false;
+  draft = m ? { name: m.name, days: [...m.days], times: [...m.times] } : { name: "", days: [0, 1, 2, 3, 4, 5, 6], times: ["08:00"] };
+  $("medName").value = draft.name; $("err").hidden = true; $("editor").hidden = false; $("addMed").hidden = true;
+  paintEditor(); renderMeds(); $("medName").focus();
+  $("editor").scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+function closeEditor() { $("editor").hidden = true; $("addMed").hidden = false; editing = null; renderMeds(); }
+const toggleTime = t => { draft.times = draft.times.includes(t) ? draft.times.filter(x => x !== t) : [...draft.times, t].sort(); paintEditor(); };
+
+$("addMed").addEventListener("click", () => openEditor());
+$("meds").addEventListener("click", e => { const b = e.target.closest("[data-edit]"); if (b) openEditor(state.meds.find(m => m.id === b.dataset.edit)); });
+$("dayChips").addEventListener("click", e => {
+  const b = e.target.closest("[data-day]"); if (!b) return; const d = +b.dataset.day;
+  draft.days = draft.days.includes(d) ? draft.days.filter(x => x !== d) : [...draft.days, d]; paintEditor();
+});
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+  draft.days = { all: [0, 1, 2, 3, 4, 5, 6], week: [1, 2, 3, 4, 5], end: [0, 6] }[b.dataset.preset]; paintEditor();
+}));
+$("quickTimes").addEventListener("click", e => { const b = e.target.closest("[data-quick]"); if (b) toggleTime(b.dataset.quick); });
+$("timeChips").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) toggleTime(b.dataset.rm); });
+$("addTime").addEventListener("click", () => { const t = $("newTime").value; if (/^\d\d:\d\d$/.test(t) && !draft.times.includes(t)) toggleTime(t); });
+$("cancelMed").addEventListener("click", closeEditor);
+$("delMed").addEventListener("click", () => {
+  if (!armed) { armed = true; paintEditor(); return; }   // two taps instead of confirm()
+  state.meds = state.meds.filter(m => m !== editing); state.sample = false; save(); closeEditor(); render();
+});
+$("editor").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("medName").value.trim();
+  const problem = !name ? "Give the medicine a name." : !draft.days.length ? "Pick at least one day." : !draft.times.length ? "Add at least one time." : "";
+  $("err").hidden = !problem; $("err").textContent = problem;
+  if (problem) return;
+  if (editing) Object.assign(editing, { name, days: draft.days, times: draft.times });
+  else state.meds.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, days: draft.days, times: draft.times,
+                         color: COLORS.find(c => !state.meds.some(m => m.color === c)) || COLORS[state.meds.length % COLORS.length] });
+  state.sample = false; save(); closeEditor(); render();
+});
+
+/* keep "due" and the date right while the page stays open (the medicine list doesn't change with time) */
+setInterval(render, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+render();
+renderMeds();
+}
+</script>
+<script>
+// Offline support: one service worker for the whole site (see sw.js).
+if ("serviceWorker" in navigator) {
+  addEventListener("load", () => navigator.serviceWorker.register("../sw.js").catch(e => console.warn("SW registration failed", e)));
+}
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ Small single-page apps, each a self-contained `index.html` (inline CSS and JS) i
 |---|---|---|
 | `smoking/` | Cigarettes per day, streaks, month heatmap | `localStorage['smoke.log.v1']`: `{"YYYY-MM-DD": count}` |
 | `fridge/` | Items sorted by expiry, optional photos, a summary of gone-bad and expiring-in-2-days counts, and a collapsed history of the last 10 removed items (restore or delete for good) | `localStorage['fridge.items.v1']`: `[{id, name, photo, exp, added}]`. Photos are JPEG data URLs, so mind the ~5MB quota. `localStorage['fridge.history.v1']`: the same items plus `deleted` (timestamp), newest first, capped at 10. If saving it hits the quota, history drops its photos and keeps the entries |
+| `meds/` | Medicines with days and times; today's doses ticked in one tap; a 7-day reverse timeline. Opens with marked sample data until "Start empty" or a medicine is added or edited | `localStorage['meds.v1']`: `{meds:[{id,name,days:[0-6],times:["HH:MM"],color}], log:{"YYYY-MM-DD":{"<id>@HH:MM":{at,name,color}}}, sample}`. Log entries keep the name and colour, so past days still show doses after the schedule changes. About 60 days of log are kept |
 | `temperature/` | Celsius ↔ Fahrenheit, with a vertical climate colour scale (-30 to 45 °C) marking the value | `localStorage['temp.last.v1']`: `{c}`, the last value in °C |
 | `coloring/` | Type a name or upload a picture, color it in, add stickers | None. Pictures are saved as PNG downloads |
 
