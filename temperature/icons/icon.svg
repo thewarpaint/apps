@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#0b2a6f"/><stop offset="0.3" stop-color="#4aa3df"/>
+      <stop offset="0.55" stop-color="#f6e27a"/><stop offset="0.8" stop-color="#e0452b"/><stop offset="1" stop-color="#6b0f12"/>
+    </linearGradient>
+    <clipPath id="t"><rect x="226" y="122" width="60" height="230" rx="30"/><circle cx="256" cy="360" r="46"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="#1e2b37"/>
+  <rect x="218" y="114" width="76" height="246" rx="38" fill="none" stroke="#ecf0f1" stroke-width="16"/>
+  <circle cx="256" cy="360" r="54" fill="none" stroke="#ecf0f1" stroke-width="16"/>
+  <!-- filled after the outlines so the tube/bulb overlap lines are hidden -->
+  <rect x="160" y="112" width="192" height="306" fill="url(#g)" clip-path="url(#t)"/>
+  <path d="M312 160h34M312 210h24M312 260h34" stroke="#95a5a6" stroke-width="12" stroke-linecap="round"/>
+</svg>

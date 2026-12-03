@@ -7,7 +7,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const DIRS = ['icons', 'smoking/icons', 'fridge/icons', 'coloring/icons'];
+const DIRS = ['icons', 'smoking/icons', 'fridge/icons', 'coloring/icons', 'temperature/icons'];
 const SIZES = { 'icon-192.png': 192, 'icon-512.png': 512, 'apple-touch-icon.png': 180 };
 
 (async () => {

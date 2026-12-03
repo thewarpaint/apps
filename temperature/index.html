@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Temperature</title>
+<meta name="theme-color" content="#1e2b37">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Temperature">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+/* Celsius <-> Fahrenheit, with a climate-range colour scale showing the value */
+:root{color-scheme:dark;
+  --bg:#1e2b37;--card:#2c3e50;--card2:#34495e;--ink:#ecf0f1;--mute:#95a5a6;--blue:#3498db;
+  --marker:#ecf0f1}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:480px;min-height:100%;margin:0 auto;padding:20px 16px 24px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:28px;line-height:1.1;margin:4px 0 0;font-weight:700}
+button,input{font:inherit;color:inherit}
+
+/* The two inputs */
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.field{background:var(--card);border-radius:8px;padding:10px 10px 12px;border-top:4px solid var(--marker);display:grid;gap:6px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.field label{font-size:14px;color:var(--mute);font-weight:600}
+.row{display:flex;align-items:center;gap:6px}
+.row input{flex:1;width:100%;height:52px;border:0;border-radius:6px;background:var(--card2);padding:0 10px;
+  font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.row input::-webkit-outer-spin-button,.row input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.row input:focus-visible,.sign:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.unit{font-size:20px;font-weight:700;color:var(--mute);flex:none}
+.sign{flex:none;width:40px;height:30px;border:0;border-radius:6px;background:var(--card2);font-size:18px;line-height:1;cursor:pointer}
+
+/* The colour scale: hot at the top, cold at the bottom */
+.scale{flex:1;min-height:260px;display:grid;grid-template-columns:1fr 56px 1fr;gap:16px;padding:8px 0;
+  touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none}
+.bar:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
+.scale.drag .marker{transition:none}
+.ticks{position:relative;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.ticks span{position:absolute;transform:translateY(-50%);white-space:nowrap}
+.ticks.c span{right:0}.ticks.f span{left:0}
+.ticks span::after{content:"";position:absolute;top:50%;width:6px;height:1px;background:var(--mute)}
+.ticks.c span::after{left:calc(100% + 4px)}.ticks.f span::after{right:calc(100% + 4px)}
+.bar{position:relative;border-radius:10px;background:linear-gradient(to top,var(--stops))}
+.marker{position:absolute;left:-4px;right:-4px;height:0;transition:top .25s ease-out}
+.marker::before{content:"";position:absolute;left:0;right:0;top:-3px;height:6px;border-radius:3px;background:var(--marker);
+  box-shadow:0 0 0 2px var(--bg),0 0 0 4px #fff}
+.marker[hidden]{display:none}
+.off{position:absolute;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;white-space:nowrap;color:var(--ink)}
+.off.up{top:-30px}.off.down{top:12px}
+.off[hidden]{display:none}
+.hint{font-size:13px;color:var(--mute);text-align:center;margin:0}
+@media(prefers-reduced-motion:reduce){.marker{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Temperature</h1>
+
+  <div class="pair">
+    <div class="field">
+      <div class="head">
+        <label for="c">Celsius</label>
+        <button type="button" class="sign" data-for="c" aria-label="Flip the sign of Celsius">±</button>
+      </div>
+      <div class="row">
+        <input id="c" type="number" inputmode="decimal" step="any" autocomplete="off" enterkeyhint="done">
+        <span class="unit" aria-hidden="true">°C</span>
+      </div>
+    </div>
+    <div class="field">
+      <div class="head">
+        <label for="f">Fahrenheit</label>
+        <button type="button" class="sign" data-for="f" aria-label="Flip the sign of Fahrenheit">±</button>
+      </div>
+      <div class="row">
+        <input id="f" type="number" inputmode="decimal" step="any" autocomplete="off" enterkeyhint="done">
+        <span class="unit" aria-hidden="true">°F</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="scale" id="scale">
+    <div class="ticks c" id="ticksC" aria-hidden="true"></div>
+    <div class="bar" id="bar" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Temperature"
+         aria-valuemin="-30" aria-valuemax="45">
+      <div class="marker" id="marker" hidden><span class="off" id="off" hidden></span></div>
+    </div>
+    <div class="ticks f" id="ticksF" aria-hidden="true"></div>
+  </div>
+  <p class="hint" id="hint">Type in either box, or drag the scale.</p>
+</main>
+
+<script>
+{
+const KEY = "temp.last.v1";
+const $ = id => document.getElementById(id);
+const c = $("c"), f = $("f"), bar = $("bar"), scale = $("scale");
+let unit = "c"; // the unit last typed in: the scale snaps to whole degrees of it
+
+// Climate range shown on the scale, and its colours (°C stops, cold to hot).
+const MIN = -30, MAX = 45;
+const STOPS = [
+  [-30, "#0b2a6f"], [-18, "#1f5fbf"], [-6, "#4aa3df"], [5, "#8fd3e8"],
+  [14, "#f6e27a"], [24, "#f5a03a"], [33, "#e0452b"], [45, "#6b0f12"]
+];
+
+const toF = x => x * 9 / 5 + 32;
+const toC = x => (x - 32) * 5 / 9;
+// Up to one decimal, no trailing ".0", and never "-0".
+const fmt = x => { const r = Math.round(x * 10) / 10; return String(Object.is(r, -0) ? 0 : r); };
+
+// ---- scale ----
+const pct = t => (MAX - t) / (MAX - MIN) * 100; // 0% = top (hot)
+$("bar").style.setProperty("--stops", STOPS.map(([t, col]) => `${col} ${100 - pct(t)}%`).join(","));
+for (let t = -30; t <= 40; t += 10) $("ticksC").insertAdjacentHTML("beforeend", `<span style="top:${pct(t)}%">${t}°</span>`);
+for (let t = -20; t <= 110; t += 20) $("ticksF").insertAdjacentHTML("beforeend", `<span style="top:${pct(toC(t))}%">${t}°</span>`);
+
+function colorAt(t) {
+  if (t <= STOPS[0][0]) return STOPS[0][1];
+  for (let i = 1; i < STOPS.length; i++) {
+    const [t1, c1] = STOPS[i], [t0, c0] = STOPS[i - 1];
+    if (t <= t1) {
+      const k = (t - t0) / (t1 - t0), a = hex(c0), b = hex(c1);
+      return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * k)).join(",")})`;
+    }
+  }
+  return STOPS[STOPS.length - 1][1];
+}
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+
+function show(tc) {
+  const marker = $("marker"), off = $("off");
+  if (tc === null) {
+    marker.hidden = true;
+    document.documentElement.style.setProperty("--marker", "#ecf0f1");
+    $("hint").textContent = "Type in either box, or drag the scale.";
+    bar.removeAttribute("aria-valuenow"); bar.removeAttribute("aria-valuetext");
+    return;
+  }
+  const col = colorAt(tc);
+  marker.hidden = false;
+  marker.style.top = Math.min(100, Math.max(0, pct(tc))) + "%";
+  document.documentElement.style.setProperty("--marker", col);
+  off.hidden = tc >= MIN && tc <= MAX;
+  off.className = "off " + (tc > MAX ? "up" : "down");
+  off.textContent = tc > MAX ? "▲ hotter" : "▼ colder";
+  $("hint").textContent = `${fmt(tc)} °C = ${fmt(toF(tc))} °F`;
+  bar.setAttribute("aria-valuenow", Math.round(Math.min(MAX, Math.max(MIN, tc))));
+  bar.setAttribute("aria-valuetext", $("hint").textContent);
+}
+
+// ---- inputs ----
+// The edited box keeps exactly what was typed; only the other one is rewritten.
+function update(from) {
+  const src = from === "c" ? c : f, dst = from === "c" ? f : c;
+  const v = src.value.trim() === "" ? NaN : Number(src.value);
+  unit = from;
+  if (!Number.isFinite(v)) {
+    if (src.value === "") { dst.value = ""; remember(null); }
+    show(src.value === "" ? null : current());
+    return;
+  }
+  const tc = from === "c" ? v : toC(v);
+  dst.value = fmt(from === "c" ? toF(v) : toC(v));
+  show(tc);
+  remember(tc);
+}
+// Remember the value, and put it in the address (#c=27&f=80.6) so it can be shared.
+// replaceState, so typing doesn't add a Back-button entry per keystroke.
+function remember(tc) {
+  try { localStorage.setItem(KEY, JSON.stringify({ c: tc })); } catch (e) {}
+  try { history.replaceState(null, "", tc === null ? location.pathname + location.search : `#c=${fmt(tc)}&f=${fmt(toF(tc))}`); } catch (e) {}
+}
+// Set both boxes from a temperature in °C (the scale, the address, the start).
+function setC(tc, exactF) {
+  c.value = fmt(tc);
+  f.value = exactF !== undefined ? fmt(exactF) : fmt(toF(tc));
+  show(tc);
+  remember(tc);
+}
+function current() { const v = Number(c.value); return c.value !== "" && Number.isFinite(v) ? v : null; }
+
+c.addEventListener("input", () => update("c"));
+f.addEventListener("input", () => update("f"));
+document.querySelectorAll(".sign").forEach(b => b.addEventListener("click", () => {
+  const el = $(b.dataset.for), v = Number(el.value);
+  if (el.value === "" || !Number.isFinite(v)) return el.focus();
+  el.value = fmt(-v);
+  update(b.dataset.for);
+}));
+// Select the whole number on focus, so typing replaces it.
+[c, f].forEach(el => el.addEventListener("focus", () => setTimeout(() => el.select(), 0)));
+
+// Enter ("Done" on phones) and tapping anywhere outside the boxes hide the keyboard.
+[c, f].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") el.blur(); }));
+document.addEventListener("pointerdown", e => {
+  const a = document.activeElement;
+  if (a && (a === c || a === f) && !e.target.closest("input, .sign")) a.blur();
+});
+
+// ---- the scale is a slider: tap or drag it, or use the arrow keys ----
+// It snaps to whole degrees of the unit last typed in.
+function fromScale(tc) {
+  tc = Math.min(MAX, Math.max(MIN, tc));
+  if (unit === "f") { const tf = Math.round(toF(tc)); setC(toC(tf), tf); }
+  else setC(Math.round(tc));
+}
+const atY = y => { const r = bar.getBoundingClientRect(); return MAX - (y - r.top) / r.height * (MAX - MIN); };
+let dragging = false;
+scale.addEventListener("pointerdown", e => {
+  dragging = true;
+  scale.classList.add("drag");
+  scale.setPointerCapture(e.pointerId);
+  fromScale(atY(e.clientY));
+});
+scale.addEventListener("pointermove", e => { if (dragging) fromScale(atY(e.clientY)); });
+const stop = () => { dragging = false; scale.classList.remove("drag"); };
+scale.addEventListener("pointerup", stop);
+scale.addEventListener("pointercancel", stop);
+bar.addEventListener("keydown", e => {
+  const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+  const now = current() ?? 20;
+  if (e.key === "Home") return e.preventDefault(), fromScale(MIN);
+  if (e.key === "End") return e.preventDefault(), fromScale(MAX);
+  if (!step) return;
+  e.preventDefault();
+  if (unit === "f") { const tf = Math.round(toF(now)) + step; setC(toC(tf), tf); }
+  else setC(Math.round(now) + step);
+});
+
+// ---- start: the address (#c=…&f=…), else the last value, else 20 °C ----
+function fromHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const hc = h.get("c"), hf = h.get("f");
+  if (hc !== null && hc !== "" && Number.isFinite(+hc)) { unit = "c"; setC(+hc); return true; }
+  if (hf !== null && hf !== "" && Number.isFinite(+hf)) { unit = "f"; setC(toC(+hf), +hf); return true; }
+  return false;
+}
+addEventListener("hashchange", () => { if (!fromHash()) remember(current()); }); // an invalid address is put back
+if (!fromHash()) {
+  let start = 20;
+  try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && Number.isFinite(s.c)) start = s.c; } catch (e) {}
+  setC(start);
+}
+}
+</script>
+<script>
+// Offline support: one service worker for the whole site (see sw.js).
+if ("serviceWorker" in navigator) {
+  addEventListener("load", () => navigator.serviceWorker.register("../sw.js").catch(e => console.warn("SW registration failed", e)));
+}
+</script>
+</body>
+</html>
