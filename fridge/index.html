@@ -20,7 +20,7 @@
    LAYOUT: one column, max 640px, add form on top, list below, edit in a bottom sheet */
 :root{color-scheme:dark;
   --bg:#1e2b37;--card:#2c3e50;--card2:#34495e;--ink:#ecf0f1;--mute:#95a5a6;
-  --turq:#1abc9c;--turq2:#16a085;--red:#e74c3c;--red2:#c0392b;--orange:#e67e22;--blue:#3498db}
+  --turq:#1abc9c;--turq2:#16a085;--red:#e74c3c;--red2:#c0392b;--redText:#ff7b6e;--orange:#e67e22;--blue:#3498db}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 main{max-width:640px;margin:0 auto;padding:20px 16px 96px}
@@ -48,28 +48,25 @@ button:focus-visible,input:focus-visible,label.photo:focus-within{outline:2px so
 /* Expiry summary: red = gone bad, orange = expiring in the next 2 days (same rule as the list's colours) */
 .summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
 .summary[hidden]{display:none}
-.sum{background:var(--card);border-radius:6px;padding:10px 12px;border-left:4px solid var(--mute)}
-.sum b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
-.sum span{font-size:13px;color:var(--mute)}
-.sum.bad{border-left-color:var(--red)}.sum.bad b{color:var(--red)}
-.sum.bad:not(.zero){background:var(--red2)}.sum.bad:not(.zero) b,.sum.bad:not(.zero) span{color:#fff}
+.sum{display:flex;align-items:baseline;gap:6px;background:var(--card);border-radius:6px;padding:6px 10px;border-left:4px solid var(--mute);min-width:0}
+.sum b{font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums;flex:none}
+.sum span{font-size:13px;color:var(--mute);line-height:1.25}
+.sum.bad{border-left-color:var(--red)}.sum.bad b{color:var(--redText)}
 .sum.soon{border-left-color:var(--orange)}.sum.soon b{color:var(--orange)}
 .sum.zero{border-left-color:var(--card2)}.sum.zero b{color:var(--mute)}
 .bar{display:flex;justify-content:space-between;align-items:baseline;margin:24px 0 8px;color:var(--mute);font-size:14px}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 li{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:6px;padding:10px;border-left:4px solid var(--turq)}
 li.soon{border-left-color:var(--orange)}
-li.bad{background:var(--red2);border-left-color:var(--red)}
+li.bad{border-left-color:var(--red)}
 li.none{border-left-color:var(--mute)}
 .thumb{width:52px;height:52px;flex:none;border-radius:4px;background:var(--card2);object-fit:cover;display:grid;place-items:center;color:var(--mute);font-weight:700;font-size:20px}
-li.bad .thumb{background:rgba(0,0,0,.2);color:#fff}
 .info{flex:1}
 .name{font-weight:600;overflow-wrap:anywhere}
 .when{font-size:14px;color:var(--mute)}
-li.bad .when{color:#fdd}li.soon .when{color:var(--orange)}
+li.bad .when{color:var(--redText)}li.soon .when{color:var(--orange)}
 .acts{display:flex;gap:6px;flex:none}
 .icon{width:44px;padding:0;display:grid;place-items:center}
-li.bad .icon{background:rgba(0,0,0,.2)}
 .icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .empty{text-align:center;color:var(--mute);padding:40px 16px;background:var(--card);border-radius:6px}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
@@ -102,7 +99,7 @@ button.thumb img{width:100%;height:100%;object-fit:cover;display:block}
 
   <div class="summary" id="summary" aria-live="polite" hidden>
     <div class="sum bad" id="sumBad"><b id="nBad">0</b><span id="lBad">gone bad</span></div>
-    <div class="sum soon" id="sumSoon"><b id="nSoon">0</b><span id="lSoon">expire in the next 2 days</span></div>
+    <div class="sum soon" id="sumSoon"><b id="nSoon">0</b><span id="lSoon">due within 2 days</span></div>
   </div>
   <div class="bar"><span id="count"></span></div>
   <ul id="list"></ul>
@@ -212,7 +209,6 @@ function render(){
   $('summary').hidden=!list.length;
   $('nBad').textContent=bad;$('sumBad').classList.toggle('zero',!bad);
   $('nSoon').textContent=soon;$('sumSoon').classList.toggle('zero',!soon);
-  $('lSoon').textContent=soon===1?'expires in the next 2 days':'expire in the next 2 days';
   $('list').innerHTML=list.length?list.map(i=>{
     const n=i.exp?diff(i.exp):null;
     const cls=n===null?'none':n<0?'bad':n<=2?'soon':'';
