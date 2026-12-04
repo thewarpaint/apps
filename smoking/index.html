@@ -47,7 +47,10 @@ button:disabled{opacity:.35;cursor:default}
 .cal-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .cal-head h2{flex:1;text-align:center}
 .nav{width:44px;padding:0;font-size:20px}
-.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.grid,.wds{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+/* the weeks scroll as one continuous strip inside this window when the month changes */
+.cal-view{overflow:hidden;margin-top:4px}
+.d.out{opacity:.4}
 .wd{text-align:center;font-size:13px;color:var(--mute);padding-bottom:4px}
 .d{position:relative;aspect-ratio:1;min-height:0;padding:0;border-radius:4px;background:var(--card2);display:grid;place-items:center;font-variant-numeric:tabular-nums;font-size:15px}
 .d.blank{background:none;pointer-events:none}
@@ -90,7 +93,8 @@ button:disabled{opacity:.35;cursor:default}
       <h2 id="monthTitle"></h2>
       <button type="button" class="nav" id="next" aria-label="Next month">›</button>
     </div>
-    <div class="grid" id="grid"></div>
+    <div class="wds" id="wds" aria-hidden="true"></div>
+    <div class="cal-view" id="calView"><div class="grid" id="grid"></div></div>
     <p class="month-sum" id="monthSum"></p>
     <div class="legend">
       <span><em style="background:#a5342a"></em>1</span>
@@ -139,9 +143,10 @@ function paintForm(){
   $('dayCount').textContent=c?`${c} logged on this day`:'Nothing logged on this day';
   $('removeOne').hidden=!c;
 }
-$('minus').addEventListener('click',()=>{sel=shift(sel,-1);follow();render()});
-$('plus').addEventListener('click',()=>{if(sel<today()){sel=shift(sel,1);follow();render()}});
-const follow=()=>{const d=parse(sel);view={y:d.getFullYear(),m:d.getMonth()}};
+$('minus').addEventListener('click',()=>{sel=shift(sel,-1);follow()});
+$('plus').addEventListener('click',()=>{if(sel<today()){sel=shift(sel,1);follow()}});
+// Repaint for the selected day and, if it's in another month, scroll the calendar there.
+const follow=()=>{paintForm();stats();const d=parse(sel);goTo(d.getFullYear(),d.getMonth())};
 $('form').addEventListener('submit',e=>{
   e.preventDefault();
   if(sel>today())return;
@@ -184,28 +189,70 @@ function stats(){
   $('stats').innerHTML=s.map(x=>`<div class="stat${x.good?' good':''}"><b>${x.v}</b><span>${x.l}</span></div>`).join('');
 }
 
-/* ---- calendar ---- */
+/* ---- calendar ----
+   Always whole weeks, Monday to Sunday: the gaps before the 1st and after the
+   last day show the neighbouring months' days, faded. Changing month scrolls
+   the weeks as one continuous strip, up for later months and down for earlier
+   ones, so the week both months share stays in place. */
 const wdNames=(()=>{const out=[],d=new Date(2024,0,1);for(let i=0;i<7;i++){out.push(d.toLocaleDateString(undefined,{weekday:'narrow'}));d.setDate(d.getDate()+1)}return out})(); // Mon-first
-function cal(){
-  const{y,m}=view,first=new Date(y,m,1),n=new Date(y,m+1,0).getDate(),lead=(first.getDay()+6)%7,t=today();
-  $('monthTitle').textContent=first.toLocaleDateString(undefined,{month:'long',year:'numeric'});
-  const now=new Date();$('next').disabled=y>now.getFullYear()||(y===now.getFullYear()&&m>=now.getMonth());
-  let cells=wdNames.map(w=>`<div class="wd">${w}</div>`).join('');
-  for(let i=0;i<lead;i++)cells+=`<div class="d blank"></div>`;
-  let mDays=0,mTotal=0;
-  for(let d=1;d<=n;d++){
-    const k=`${y}-${pad(m+1)}-${pad(d)}`,c=count(k),fut=k>t;
-    if(c){mDays++;mTotal+=c}
-    const cls=['d',c>=4?'s3':c>=2?'s2':c?'s1':'',k===t?'today':'',k===sel?'sel':'',fut?'future':''].join(' ');
-    const label=parse(k).toLocaleDateString(undefined,{month:'long',day:'numeric'})+(c?`, ${c} logged`:'');
-    cells+=`<button type="button" class="${cls}" data-k="${k}" ${fut?'disabled':''} aria-label="${label}">${d}${c>1?`<i>${c}</i>`:''}</button>`;
+$('wds').innerHTML=wdNames.map(w=>`<div class="wd">${w}</div>`).join('');
+const weekStart=(y,m)=>{const d=new Date(y,m,1);d.setDate(1-(d.getDay()+6)%7);return d}; // Monday on or before the 1st
+const weeksIn=(y,m)=>Math.ceil(((new Date(y,m,1).getDay()+6)%7+new Date(y,m+1,0).getDate())/7);
+const weeksBetween=(a,b)=>Math.round((b-a)/(7*864e5));
+// Day cells for `weeks` weeks from `start`; days outside month m of year y are faded.
+function cells(start,weeks,y,m){
+  const t=today(),d=new Date(start);let out='';
+  for(let i=0;i<weeks*7;i++,d.setDate(d.getDate()+1)){
+    const k=iso(d),c=count(k),fut=k>t,out_=d.getMonth()!==m||d.getFullYear()!==y;
+    const cls=['d',c>=4?'s3':c>=2?'s2':c?'s1':'',k===t?'today':'',k===sel?'sel':'',fut?'future':'',out_?'out':''].join(' ');
+    const label=d.toLocaleDateString(undefined,{month:'long',day:'numeric'})+(c?`, ${c} logged`:'');
+    out+=`<button type="button" class="${cls}" data-k="${k}" ${fut?'disabled':''} aria-label="${label}">${d.getDate()}${c>1?`<i>${c}</i>`:''}</button>`;
   }
-  $('grid').innerHTML=cells;
+  return out;
+}
+function header(){
+  const{y,m}=view,first=new Date(y,m,1),n=new Date(y,m+1,0).getDate(),now=new Date();
+  $('monthTitle').textContent=first.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  $('next').disabled=y>now.getFullYear()||(y===now.getFullYear()&&m>=now.getMonth());
+  let mDays=0,mTotal=0;
+  for(let d=1;d<=n;d++){const c=count(`${y}-${pad(m+1)}-${pad(d)}`);if(c){mDays++;mTotal+=c}}
   $('monthSum').textContent=mDays?`Smoked on ${mDays} day${mDays>1?'s':''} this month · ${mTotal} total`:'No cigarettes logged this month';
 }
-$('grid').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b&&!b.disabled){sel=b.dataset.k;render()}});
-$('prev').addEventListener('click',()=>{view=view.m?{y:view.y,m:view.m-1}:{y:view.y-1,m:11};cal()});
-$('next').addEventListener('click',()=>{if($('next').disabled)return;view=view.m<11?{y:view.y,m:view.m+1}:{y:view.y+1,m:0};cal()});
+let anim=null;
+function cal(){
+  if(anim){const a=anim;anim=null;a.forEach(x=>x.cancel())}
+  const{y,m}=view;
+  header();
+  $('grid').style.transform='';$('calView').style.height='';
+  $('grid').innerHTML=cells(weekStart(y,m),weeksIn(y,m),y,m);
+}
+function goTo(y,m){
+  const from=view;
+  if(from.y===y&&from.m===m)return cal();
+  if(anim)cal();                                     // finish a scroll still running
+  const grid=$('grid'),win=$('calView'),gap=4;
+  const pitch=(grid.offsetHeight+gap)/weeksIn(from.y,from.m); // one week row incl. gap
+  view={y,m};
+  if(!pitch||matchMedia('(prefers-reduced-motion: reduce)').matches)return cal();
+  const A=weekStart(from.y,from.m),B=weekStart(y,m),top=A<B?A:B;
+  const endA=weeksBetween(top,A)+weeksIn(from.y,from.m),endB=weeksBetween(top,B)+weeksIn(y,m);
+  header();
+  grid.innerHTML=cells(top,Math.max(endA,endB),y,m);   // every week from either month, styled for the new one
+  const yA=-weeksBetween(top,A)*pitch,yB=-weeksBetween(top,B)*pitch;
+  const hA=weeksIn(from.y,from.m)*pitch-gap,hB=weeksIn(y,m)*pitch-gap;
+  const opts={duration:420,easing:'cubic-bezier(.2,.7,.2,1)',fill:'forwards'};
+  anim=[grid.animate([{transform:`translateY(${yA}px)`},{transform:`translateY(${yB}px)`}],opts),
+        win.animate([{height:`${hA}px`},{height:`${hB}px`}],opts)];
+  anim[0].onfinish=()=>{if(anim)cal()};
+}
+$('grid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-k]');if(!b||b.disabled)return;
+  sel=b.dataset.k;
+  if(b.classList.contains('out'))follow(); // a faded day from the next or previous month: go there
+  else render();
+});
+$('prev').addEventListener('click',()=>goTo(view.m?view.y:view.y-1,view.m?view.m-1:11));
+$('next').addEventListener('click',()=>{if($('next').disabled)return;goTo(view.m<11?view.y:view.y+1,view.m<11?view.m+1:0)});
 document.addEventListener('keydown',e=>{if(e.target.closest('input'))return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
 
 function render(){paintForm();stats();cal()}
