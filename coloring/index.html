@@ -206,7 +206,7 @@
   .gal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .gal-head h2 { margin: 0 0 0 4px; font-size: 20px; }
   .gal-head .icon { font-size: 24px; line-height: 1; }
-  .gal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
   .gal-item { padding: 6px; border-radius: 16px; display: grid; gap: 4px; font-size: 15px; }
   .gal-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; background: #fff; display: block; }
   .gal-upload { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; }
@@ -1262,7 +1262,8 @@ function boxBlur(a, w, h, r) {
   // Built-in coloring pages (coloring/images/, also precached in sw.js).
   const GALLERY = [
     { src: "images/true.png", name: "True" },
-    { src: "images/trolls.png", name: "Trolls" }
+    { src: "images/trolls.png", name: "Trolls" },
+    { src: "images/spidey.jpg", name: "Spidey" }
   ];
   const photoBtn = document.getElementById("photoBtn");
   const gallery = document.getElementById("gallery");
