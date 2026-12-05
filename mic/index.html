@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Voice Lab</title>
+<meta name="description" content="Record a 10-second clip and play it back higher, lower, faster or slower.">
+<meta name="theme-color" content="#f6f1fb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Voice Lab">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+/* VOICE occasion, for kids: playful, the coloring book's sister app
+   IDEA a toy tape recorder: one big red button, then knobs for pitch and speed
+   PICTURE the clip itself as a pastel waveform on a paper card, with a sweeping playhead
+   COLOUR the coloring book's lavender ground, paper card, ink #3b3355, purple accent, pastel rainbow bars, red record
+   TYPE Fredoka throughout
+   LAYOUT one column up to 560px: title, waveform card, record + play, pitch and speed pads, presets */
+/* Fredoka, self-hosted so it works offline (SIL OFL, see vendor/fredoka/OFL.txt). The file is a variable font. */
+@font-face{font-family:"Fredoka";font-style:normal;font-weight:500 700;font-display:swap;src:url(../vendor/fredoka/fredoka-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Fredoka";font-style:normal;font-weight:500 700;font-display:swap;src:url(../vendor/fredoka/fredoka-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{color-scheme:light;--ink:#3b3355;--paper:#fffdf8;--panel:#ffffff;--line:#ece6f5;--accent:#8b7fd1;--accent2:#efeafb;--bg:#f6f1fb;--rec:#ff6b6b;--mute:#7a7196}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{font-family:"Fredoka","Arial Rounded MT Bold",system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-user-select:none;user-select:none}
+main{max-width:560px;margin:0 auto;padding-block:14px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+h1{font-size:26px;margin:0;font-weight:700;letter-spacing:-.01em}
+button{font:inherit;font-weight:600;font-size:16px;color:var(--ink);border:2px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.96)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default;transform:none}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.card{background:var(--paper);border-radius:18px;box-shadow:0 4px 18px rgba(80,60,130,.12)}
+.board{position:relative;height:190px;overflow:hidden}
+.board canvas{position:absolute;inset:0;width:100%;height:100%}
+.tag{position:absolute;left:12px;top:10px;font-size:14px;font-weight:600;color:var(--mute);background:rgba(255,253,248,.9);border-radius:999px;padding:2px 10px}
+.clock{position:absolute;right:12px;top:10px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mute)}
+.deck{display:flex;align-items:center;justify-content:center;gap:18px}
+.rec{position:relative;width:88px;height:88px;border-radius:50%;padding:0;border:0;background:var(--rec);color:#fff;box-shadow:0 0 0 6px #fff,0 4px 14px rgba(255,107,107,.45)}
+.rec svg{width:34px;height:34px}
+.rec .ring{opacity:0;position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);transform:rotate(-90deg);pointer-events:none}
+.rec.on .ring{opacity:1}
+.rec .ring circle{fill:none;stroke:var(--ink);stroke-width:6;stroke-linecap:round}
+.play{width:64px;height:64px;border-radius:50%;padding:0;display:grid;place-items:center}
+.play svg{width:28px;height:28px}
+.pads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pad{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:10px;display:grid;gap:8px;justify-items:center}
+.pad h2{font-size:16px;margin:0;color:var(--mute);font-weight:600}
+.knob{display:flex;align-items:center;gap:6px}
+.knob button{width:44px;height:44px;padding:0;display:grid;place-items:center;font-size:21px;line-height:1;flex:none}
+.knob output{min-width:2.6em;text-align:center;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meter{display:flex;gap:3px;height:8px}
+.meter i{width:10px;border-radius:3px;background:var(--line)}
+.meter i.on{background:var(--accent)}
+.presets{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.presets button[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent)}
+.status{text-align:center;font-size:15px;color:var(--mute);margin:0;min-height:1.4em}
+.file{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.note{font-size:14px;color:var(--mute);text-align:center;margin:0}
+@media(max-width:380px){.pads{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎤 Voice Lab</h1>
+
+  <div class="card board" id="board">
+    <canvas id="wave" aria-hidden="true"></canvas>
+    <span class="tag" id="tag">Sample tune</span>
+    <span class="clock" id="clock"></span>
+  </div>
+
+  <div class="deck">
+    <button class="rec" id="recBtn" aria-label="Record up to 10 seconds" title="Record">
+      <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle id="ring" cx="50" cy="50" r="47" pathLength="100" stroke-dasharray="0 100"/></svg>
+      <svg id="recIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
+      <svg id="stopIcon" viewBox="0 0 24 24" hidden><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>
+    </button>
+    <button class="play primary" id="playBtn" aria-label="Play" title="Play">
+      <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
+      <svg id="pauseIcon" viewBox="0 0 24 24" hidden><rect x="6.5" y="5" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.5" fill="currentColor"/></svg>
+    </button>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite">Tap the red button to record up to 10 seconds.</p>
+  <div class="file" id="fileRow" hidden>
+    <button type="button" id="fileBtn">Pick an audio file</button>
+    <input type="file" id="fileInput" accept="audio/*" hidden>
+  </div>
+
+  <div class="pads">
+    <section class="pad" aria-labelledby="pitchH">
+      <h2 id="pitchH">Pitch</h2>
+      <div class="knob">
+        <button type="button" id="pitchDown" aria-label="Lower pitch">↓</button>
+        <output id="pitchOut" aria-live="polite">0</output>
+        <button type="button" id="pitchUp" aria-label="Higher pitch">↑</button>
+      </div>
+      <div class="meter" id="pitchMeter" aria-hidden="true"></div>
+    </section>
+    <section class="pad" aria-labelledby="speedH">
+      <h2 id="speedH">Speed</h2>
+      <div class="knob">
+        <button type="button" id="speedDown" aria-label="Slower">−</button>
+        <output id="speedOut" aria-live="polite">1×</output>
+        <button type="button" id="speedUp" aria-label="Faster">+</button>
+      </div>
+      <div class="meter" id="speedMeter" aria-hidden="true"></div>
+    </section>
+  </div>
+
+  <div class="presets" id="presets"></div>
+  <p class="note" id="note">Changes apply while it plays.</p>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const MAX_SEC = 10;
+const PITCH_STEPS = [-12, -9, -6, -3, 0, 3, 6, 9, 12];          // semitones
+const SPEED_STEPS = [0.5, 0.6, 0.75, 0.9, 1, 1.25, 1.5, 1.75, 2];
+const PRESETS = [
+  { name: "Normal", pitch: 0, speed: 1 },
+  { name: "Chipmunk", pitch: 9, speed: 1.25 },
+  { name: "Giant", pitch: -9, speed: 0.75 },
+  { name: "Slow-mo", pitch: 0, speed: 0.5 },
+  { name: "Fast talker", pitch: 0, speed: 2 },
+  { name: "Squeak", pitch: 12, speed: 1 }
+];
+const BAR_COLORS = ["#ffadad", "#ffc8a2", "#ffe5a0", "#caffbf", "#9bf6ff", "#a0c4ff", "#bdb2ff", "#ffc6ff"];
+
+let ctx = null;                                     // AudioContext, made on first tap
+const actx = () => ctx || (ctx = new (window.AudioContext || window.webkitAudioContext)());
+let clip = null;                                    // { data: Float32Array mono, rate, name }
+let pi = 4, si = 4;                                 // indexes into PITCH_STEPS / SPEED_STEPS
+const rendered = new Map();                         // pitch -> object URL of the resampled clip
+const audio = new Audio();
+audio.preservesPitch = true; audio.mozPreservesPitch = true; audio.webkitPreservesPitch = true;
+
+/* ---- the waveform card ---- */
+const cv = $("wave"), g = cv.getContext("2d");
+let peaks = [], live = null;                        // live = per-bar levels while recording
+function size() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); return d; }
+function computePeaks(data, n) {
+  const out = new Array(n).fill(0), per = data.length / n;
+  for (let i = 0; i < n; i++) { let m = 0; const a = Math.floor(i * per), b = Math.floor((i + 1) * per); for (let j = a; j < b; j++) { const v = Math.abs(data[j]); if (v > m) m = v; } out[i] = m; }
+  const top = Math.max(0.05, ...out); return out.map(v => v / top);
+}
+function draw() {
+  const d = size(), W = cv.width, H = cv.height, bw = 6 * d, gap = 3 * d, n = Math.max(8, Math.floor(W / (bw + gap)));
+  g.clearRect(0, 0, W, H);
+  const mid = H / 2 + 8 * d, maxH = H - 64 * d;
+  if (live) {                                       // recording: bars fill a 10-second timeline
+    const shown = Math.ceil(n * live.t / MAX_SEC);
+    for (let i = 0; i < n; i++) {
+      const v = i < shown ? live.levels[Math.floor(i * live.levels.length / Math.max(1, shown))] || 0 : 0;
+      const h = Math.max(4 * d, v * maxH);
+      g.fillStyle = i < shown ? "#ff6b6b" : "#ece6f5";
+      g.beginPath(); g.roundRect(i * (bw + gap) + gap, mid - h / 2, bw, h, bw / 2); g.fill();
+    }
+    return;
+  }
+  if (peaks.length !== n && clip) peaks = computePeaks(clip.data, n);
+  const pos = audio.duration ? audio.currentTime / audio.duration : 0, playing = !audio.paused;
+  for (let i = 0; i < n; i++) {
+    const h = Math.max(4 * d, (peaks[i] || 0) * maxH), done = playing && i / n < pos;
+    g.fillStyle = done ? "#8b7fd1" : BAR_COLORS[i % BAR_COLORS.length];
+    g.beginPath(); g.roundRect(i * (bw + gap) + gap, mid - h / 2, bw, h, bw / 2); g.fill();
+  }
+  if (playing) { g.fillStyle = "#3b3355"; g.fillRect(pos * W - d, 34 * d, 2 * d, H - 44 * d); }
+}
+const ro = new ResizeObserver(() => { peaks = []; draw(); }); ro.observe(cv);
+
+/* ---- effects: pitch = resample the clip; speed = pitch-preserving playbackRate ---- */
+const ratio = () => 2 ** (PITCH_STEPS[pi] / 12);
+const rate = () => SPEED_STEPS[si] / ratio();       // the resampled clip lasts d/ratio; playing at speed/ratio makes it last d/speed
+async function pitchedURL() {
+  const key = PITCH_STEPS[pi];
+  if (rendered.has(key)) return rendered.get(key);
+  const r = ratio(), len = Math.ceil(clip.data.length / r);
+  const off = new OfflineAudioContext(1, len, clip.rate);
+  const buf = off.createBuffer(1, clip.data.length, clip.rate); buf.copyToChannel(clip.data, 0);
+  const src = off.createBufferSource(); src.buffer = buf; src.playbackRate.value = r; src.connect(off.destination); src.start();
+  const out = await off.startRendering();
+  const url = URL.createObjectURL(wav(out.getChannelData(0), clip.rate));
+  rendered.set(key, url);
+  return url;
+}
+function wav(data, sr) {                            // 16-bit mono PCM
+  const b = new ArrayBuffer(44 + data.length * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + data.length * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, data.length * 2, true);
+  for (let i = 0; i < data.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 0x7fff, true);
+  return new Blob([b], { type: "audio/wav" });
+}
+async function play(fromFraction = 0) {
+  if (!clip) return;
+  const url = await pitchedURL();
+  if (audio.src !== url) { audio.src = url; await new Promise(r => audio.addEventListener("loadedmetadata", r, { once: true })); }
+  audio.playbackRate = rate();
+  audio.currentTime = fromFraction * (audio.duration || 0);
+  try { await audio.play(); } catch (e) { status("Tap Play again to hear it."); }
+}
+function stopPlay() { audio.pause(); audio.currentTime = 0; }
+audio.addEventListener("play", () => { $("playIcon").hidden = true; $("pauseIcon").hidden = false; $("playBtn").setAttribute("aria-label", "Pause"); tick(); });
+audio.addEventListener("pause", () => { $("playIcon").hidden = false; $("pauseIcon").hidden = true; $("playBtn").setAttribute("aria-label", "Play"); draw(); });
+audio.addEventListener("ended", () => { audio.currentTime = 0; draw(); });
+function tick() { draw(); if (!audio.paused) requestAnimationFrame(tick); }
+
+$("playBtn").onclick = () => { actx(); if (!audio.paused) audio.pause(); else play(audio.duration && audio.currentTime < audio.duration ? audio.currentTime / audio.duration : 0); };
+
+function paintPads() {
+  const p = PITCH_STEPS[pi], s = SPEED_STEPS[si];
+  $("pitchOut").textContent = p > 0 ? `+${p}` : String(p);
+  $("speedOut").textContent = `${s}×`;
+  $("pitchDown").disabled = pi === 0; $("pitchUp").disabled = pi === PITCH_STEPS.length - 1;
+  $("speedDown").disabled = si === 0; $("speedUp").disabled = si === SPEED_STEPS.length - 1;
+  $("pitchMeter").innerHTML = PITCH_STEPS.map((_, i) => `<i class="${i === pi ? "on" : ""}"></i>`).join("");
+  $("speedMeter").innerHTML = SPEED_STEPS.map((_, i) => `<i class="${i === si ? "on" : ""}"></i>`).join("");
+  document.querySelectorAll("[data-preset]").forEach(b => { const q = PRESETS[+b.dataset.preset]; b.setAttribute("aria-pressed", q.pitch === p && q.speed === s); });
+  if (clip) $("clock").textContent = `${(clip.data.length / clip.rate).toFixed(1)} s → ${(clip.data.length / clip.rate / s).toFixed(1)} s`;
+}
+// Speed changes live; a pitch change swaps in the resampled clip and carries on from the same spot.
+async function setFx(np, ns) {
+  const pitchChanged = np !== pi; pi = np; si = ns; paintPads();
+  if (audio.paused) return;
+  if (!pitchChanged) { audio.playbackRate = rate(); return; }
+  const at = audio.duration ? audio.currentTime / audio.duration : 0;
+  audio.pause(); await play(at);
+}
+$("pitchDown").onclick = () => setFx(Math.max(0, pi - 1), si);
+$("pitchUp").onclick = () => setFx(Math.min(PITCH_STEPS.length - 1, pi + 1), si);
+$("speedDown").onclick = () => setFx(pi, Math.max(0, si - 1));
+$("speedUp").onclick = () => setFx(pi, Math.min(SPEED_STEPS.length - 1, si + 1));
+$("presets").innerHTML = PRESETS.map((q, i) => `<button type="button" data-preset="${i}" aria-pressed="false">${q.name}</button>`).join("");
+$("presets").addEventListener("click", e => {
+  const b = e.target.closest("[data-preset]"); if (!b) return; actx();
+  const q = PRESETS[+b.dataset.preset];
+  setFx(PITCH_STEPS.indexOf(q.pitch), SPEED_STEPS.indexOf(q.speed)).then(() => { if (audio.paused) play(0); });
+});
+
+/* ---- a clip: from the microphone, a file, or the built-in sample ---- */
+function useClip(data, sr, name) {
+  if (data.length > MAX_SEC * sr) data = data.slice(0, MAX_SEC * sr);
+  stopPlay();
+  rendered.forEach(u => URL.revokeObjectURL(u)); rendered.clear(); audio.removeAttribute("src");
+  clip = { data, rate: sr, name }; peaks = []; live = null;
+  $("tag").textContent = name; paintPads(); draw();
+}
+const mono = buf => { if (buf.numberOfChannels === 1) return buf.getChannelData(0); const out = new Float32Array(buf.length); for (let c = 0; c < buf.numberOfChannels; c++) { const ch = buf.getChannelData(c); for (let i = 0; i < out.length; i++) out[i] += ch[i] / buf.numberOfChannels; } return out; };
+async function decode(blob, name) {
+  const buf = await actx().decodeAudioData(await blob.arrayBuffer());
+  useClip(mono(buf), buf.sampleRate, name);
+}
+
+let rec = null, recTimer = 0;
+const status = t => { $("status").textContent = t; };
+function recUI(on) {
+  $("recIcon").hidden = on; $("stopIcon").hidden = !on;
+  $("recBtn").setAttribute("aria-label", on ? "Stop recording" : "Record up to 10 seconds");
+  $("ring").setAttribute("stroke-dasharray", "0 100");
+  $("recBtn").classList.toggle("on", on);
+  $("playBtn").disabled = on;
+  if (on) { $("tag").textContent = "Recording…"; $("clock").textContent = `0.0 / ${MAX_SEC} s`; }
+  else if (clip) { $("tag").textContent = clip.name; paintPads(); }
+}
+$("recBtn").onclick = async () => {
+  actx();
+  if (rec) { rec.stop(); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) {
+    status(e && e.name === "NotAllowedError"
+      ? "Microphone access was blocked. Allow it in your browser's settings, or pick an audio file."
+      : "The microphone isn't available here. You can pick an audio file instead.");
+    $("fileRow").hidden = false; return;
+  }
+  stopPlay();
+  const chunks = [], mr = new MediaRecorder(stream), an = actx().createAnalyser(), srcNode = actx().createMediaStreamSource(stream);
+  an.fftSize = 1024; srcNode.connect(an);
+  const buf = new Float32Array(an.fftSize), t0 = performance.now();
+  live = { t: 0, levels: [] };
+  rec = mr; recUI(true); status("Recording… tap again to stop.");
+  mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  mr.onstop = async () => {
+    cancelAnimationFrame(recTimer); stream.getTracks().forEach(t => t.stop()); srcNode.disconnect();
+    rec = null; recUI(false); live = null;
+    try { await decode(new Blob(chunks, { type: mr.mimeType }), "Your recording"); status("Now play with pitch and speed!"); play(0); }
+    catch (e) { status("That recording didn't work. Try again."); draw(); }
+  };
+  const loop = () => {
+    const t = (performance.now() - t0) / 1000;
+    an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v;
+    live.t = Math.min(MAX_SEC, t); live.levels.push(Math.min(1, Math.sqrt(s / buf.length) * 4));
+    $("ring").setAttribute("stroke-dasharray", `${Math.min(100, t / MAX_SEC * 100)} 100`);
+    $("clock").textContent = `${Math.min(MAX_SEC, t).toFixed(1)} / ${MAX_SEC} s`;
+    draw();
+    if (t >= MAX_SEC) { mr.stop(); return; }
+    recTimer = requestAnimationFrame(loop);
+  };
+  mr.start(); loop();
+};
+$("fileBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = async () => {
+  const f = $("fileInput").files[0]; $("fileInput").value = ""; if (!f) return;
+  try { await decode(f, f.name.replace(/\.[^.]+$/, "").slice(0, 28) || "Your sound"); status(f.size ? "Now play with pitch and speed!" : ""); play(0); }
+  catch (e) { status("That file couldn't be played. Try another one."); }
+};
+
+/* the built-in sample: a short marimba tune, so there's something to play with straight away */
+(async () => {
+  const sr = 44100, notes = [[0, 60], [.25, 64], [.5, 67], [.75, 72], [1.1, 67], [1.35, 72], [1.6, 76], [2.1, 72]], len = 2.9;
+  const off = new OfflineAudioContext(1, Math.ceil(len * sr), sr);
+  for (const [t, n] of notes) for (const [mul, gain] of [[1, .5], [4, .12]]) {
+    const o = off.createOscillator(), gn = off.createGain();
+    o.frequency.value = 440 * 2 ** ((n - 69) / 12) * mul;
+    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(gain, t + .01); gn.gain.exponentialRampToValueAtTime(.0005, t + (mul > 1 ? .25 : .7));
+    o.connect(gn).connect(off.destination); o.start(t); o.stop(t + .8);
+  }
+  const out = await off.startRendering();
+  if (!clip) useClip(out.getChannelData(0), sr, "Sample tune");
+})();
+paintPads();
+document.addEventListener("keydown", e => { if (e.code === "Space" && !e.target.closest("button")) { e.preventDefault(); $("playBtn").click(); } });
+}
+</script>
+<script>
+// Offline support: one service worker for the whole site (see sw.js).
+if ("serviceWorker" in navigator) {
+  addEventListener("load", () => navigator.serviceWorker.register("../sw.js").catch(e => console.warn("SW registration failed", e)));
+}
+</script>
+</body>
+</html>
