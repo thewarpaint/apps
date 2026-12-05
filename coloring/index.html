@@ -209,6 +209,8 @@
   .gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
   .gal-item { padding: 6px; border-radius: 16px; display: grid; gap: 4px; font-size: 15px; }
   .gal-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; background: #fff; display: block; }
+  /* landscape phones: a wider dialog so the pictures fit in one row without scrolling */
+  @media (orientation: landscape) and (max-height: 500px) { .gallery { max-width: 640px; } }
   .gal-upload { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; }
   .gal-upload svg { width: 22px; height: 22px; flex: none; }
   #toast {
@@ -1263,7 +1265,8 @@ function boxBlur(a, w, h, r) {
   const GALLERY = [
     { src: "images/true.png", name: "True" },
     { src: "images/trolls.png", name: "Trolls" },
-    { src: "images/spidey.jpg", name: "Spidey" }
+    { src: "images/spidey.jpg", name: "Spidey" },
+    { src: "images/pikachu.jpg", name: "Pikachu" }
   ];
   const photoBtn = document.getElementById("photoBtn");
   const gallery = document.getElementById("gallery");
