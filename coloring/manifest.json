@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Color My Name",
+  "name": "Coloring book",
   "short_name": "Coloring",
-  "description": "Type a name and color it in, with stickers.",
+  "description": "Color text, a coloring book page, or your own images!",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
