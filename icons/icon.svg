@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The capital A from Monoton by Vernon Adams (SIL Open Font License), as an outline. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1abc9c"/><stop offset=".35" stop-color="#3498db"/>
+      <stop offset=".68" stop-color="#8b7fd1"/><stop offset="1" stop-color="#e74c3c"/>
+    </linearGradient>
+  </defs>
   <rect width="512" height="512" fill="#1e2b37"/>
-  <rect x="124" y="124" width="120" height="120" rx="24" fill="#1abc9c"/>
-  <rect x="268" y="124" width="120" height="120" rx="24" fill="#e74c3c"/>
-  <rect x="124" y="268" width="120" height="120" rx="24" fill="#8b7fd1"/>
-  <rect x="268" y="268" width="120" height="120" rx="24" fill="#3498db"/>
+  <path fill="url(#g)" transform="matrix(0.172786 0 0 -0.172786 90.298 399.067)" d="M808 486 837 558H1083L1112 486ZM752 342 780 414H1139L1170 342ZM696 198 724 270H1196L1226 198ZM111 0H33L688 1656H766L1420 0H1343L727 1559ZM736 1388 777 1296 265 0H188ZM816 1198 854 1099 421 0H343ZM892 1000 930 899 575 0H498ZM1885 0H1807L1153 1656H1230ZM1075 1656 1730 0H1653L998 1656ZM920 1656 1575 0H1497L843 1656Z"/>
 </svg>
