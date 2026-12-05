@@ -38,7 +38,7 @@ Plans for work not yet started live in `docs/`. `docs/fridge-notifications-plan.
   1. Create the directory with `index.html`, `manifest.json` and `icons/`.
   2. Copy the head tags and registration script from an existing app.
   3. Add `<app>/icons` to `DIRS` in `tools/build-icons.js` and run it.
-  4. Add the app's files to `PRECACHE_PATHS`, bump `CACHE_NAME`, and link the app from the root `index.html`.
+  4. Add the app's files to `PRECACHE_PATHS`, bump `CACHE_NAME`, and link the app from the root `index.html`. That list shows each app's `icons/icon.svg` and is sorted a–z by name, so insert the new card in order.
 - **iOS:** a home-screen app has its own storage, separate from Safari's. It's also exempt from Safari's 7-day data deletion.
 
 ## Coloring book specifics

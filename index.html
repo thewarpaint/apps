@@ -19,11 +19,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-ap
 main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
 h1{font-size:28px;line-height:1.1;margin:4px 0 16px;font-weight:700}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-li a{display:block;background:var(--card);border-radius:6px;padding:14px;border-left:4px solid var(--turq);color:inherit;text-decoration:none}
+li a{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:14px;background:var(--card);border-radius:6px;padding:12px 14px;border-left:4px solid var(--turq);color:inherit;text-decoration:none}
+li img{width:48px;height:48px;border-radius:11px;display:block}
 li a:hover{background:var(--card2)}
 li a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 li b{display:block;font-weight:600}
-li span{font-size:14px;color:var(--mute)}
+li .txt>span{font-size:14px;color:var(--mute)}
 footer{margin-top:24px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 </style>
 </head>
@@ -31,11 +32,11 @@ footer{margin-top:24px;font-size:13px;color:var(--mute);font-variant-numeric:tab
 <main>
   <h1>Apps</h1>
   <ul>
-    <li><a href="smoking/"><b>Smoking log</b><span>Log cigarettes per day and track smoke-free streaks.</span></a></li>
-    <li><a href="fridge/"><b>Fridge tracker</b><span>Keep track of what's in the fridge and when it expires.</span></a></li>
-    <li><a href="meds/"><b>Medicines</b><span>Track medicines by day and time and tick off each dose.</span></a></li>
-    <li><a href="temperature/"><b>Temperature</b><span>Convert between Celsius and Fahrenheit, with a colour scale.</span></a></li>
-    <li><a href="coloring/"><b>Coloring book</b><span>Color text, a coloring book page, or your own images!</span></a></li>
+    <li><a href="coloring/"><img src="coloring/icons/icon.svg" alt=""><span class="txt"><b>Coloring book</b><span>Color text, a coloring book page, or your own images!</span></span></a></li>
+    <li><a href="fridge/"><img src="fridge/icons/icon.svg" alt=""><span class="txt"><b>Fridge tracker</b><span>Keep track of what's in the fridge and when it expires.</span></span></a></li>
+    <li><a href="meds/"><img src="meds/icons/icon.svg" alt=""><span class="txt"><b>Medicines</b><span>Track medicines by day and time and tick off each dose.</span></span></a></li>
+    <li><a href="smoking/"><img src="smoking/icons/icon.svg" alt=""><span class="txt"><b>Smoking log</b><span>Log cigarettes per day and track smoke-free streaks.</span></span></a></li>
+    <li><a href="temperature/"><img src="temperature/icons/icon.svg" alt=""><span class="txt"><b>Temperature</b><span>Convert between Celsius and Fahrenheit, with a colour scale.</span></span></a></li>
   </ul>
   <footer><span id="version">Apps</span></footer>
 </main>
