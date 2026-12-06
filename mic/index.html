@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Voice Lab</title>
+<title>MicroFUN</title>
 <meta name="description" content="Record a 10-second clip and play it back higher, lower, faster or slower.">
 <meta name="theme-color" content="#f6f1fb">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Voice Lab">
+<meta name="apple-mobile-web-app-title" content="MicroFUN">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
@@ -73,7 +73,7 @@ button:disabled{opacity:.4;cursor:default;transform:none}
 </head>
 <body>
 <main>
-  <h1>🎤 Voice Lab</h1>
+  <h1>🎤 MicroFUN</h1>
 
   <div class="card board" id="board" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
     <canvas id="wave" aria-hidden="true"></canvas>
@@ -214,8 +214,11 @@ async function play(fromFraction = 0) {
   try { await audio.play(); } catch (e) { status("Tap Play again to hear it."); }
 }
 function stopPlay() { audio.pause(); audio.currentTime = 0; }
-audio.addEventListener("play", () => { $("playIcon").hidden = true; $("pauseIcon").hidden = false; $("playBtn").setAttribute("aria-label", "Pause"); tick(); });
-audio.addEventListener("pause", () => { $("playIcon").hidden = false; $("pauseIcon").hidden = true; $("playBtn").setAttribute("aria-label", "Play"); draw(); });
+// SVG elements have no .hidden property, so toggle the attribute
+const show = (id, on) => $(id).toggleAttribute("hidden", !on);
+function playUI(on) { show("playIcon", !on); show("pauseIcon", on); const l = on ? "Pause" : "Play"; $("playBtn").setAttribute("aria-label", l); $("playBtn").title = l; }
+audio.addEventListener("play", () => { playUI(true); tick(); });
+audio.addEventListener("pause", () => { playUI(false); draw(); });
 audio.addEventListener("ended", () => { audio.currentTime = 0; draw(); });
 function tick() { draw(); if (!audio.paused) requestAnimationFrame(tick); }
 
@@ -344,7 +347,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && !re
 addEventListener("pagehide", releaseMic);
 const status = t => { $("status").textContent = t; };
 function recUI(on) {
-  $("recIcon").hidden = on; $("stopIcon").hidden = !on;
+  show("recIcon", !on); show("stopIcon", on);
   $("recBtn").setAttribute("aria-label", on ? "Stop recording" : "Record up to 10 seconds");
   $("ring").setAttribute("stroke-dasharray", "0 100");
   $("recBtn").classList.toggle("on", on);

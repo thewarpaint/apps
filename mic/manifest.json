@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Voice Lab",
-  "short_name": "Voice Lab",
+  "name": "MicroFUN",
+  "short_name": "MicroFUN",
   "description": "Record a 10-second clip and play it back higher, lower, faster or slower.",
   "start_url": "./",
   "scope": "./",
