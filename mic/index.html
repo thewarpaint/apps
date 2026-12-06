@@ -42,15 +42,15 @@ button:disabled{opacity:.4;cursor:default;transform:none}
 .tag{position:absolute;left:12px;top:10px;font-size:14px;font-weight:600;color:var(--mute);background:rgba(255,253,248,.9);border-radius:999px;padding:2px 10px}
 .clock{position:absolute;right:12px;top:10px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mute)}
 .deck{display:flex;align-items:center;justify-content:center;gap:16px}
-.rec{position:relative;width:88px;height:88px;border-radius:50%;padding:0;border:0;background:var(--rec);color:#fff;box-shadow:0 0 0 6px #fff,0 4px 14px rgba(255,107,107,.45)}
-.rec svg{width:34px;height:34px}
-.rec .ring{opacity:0;position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);transform:rotate(-90deg);pointer-events:none}
+.rec{position:relative;width:64px;height:64px;border-radius:50%;padding:0;border:0;background:var(--rec);color:#fff;box-shadow:0 0 0 5px #fff,0 4px 14px rgba(255,107,107,.45)}
+.rec svg{width:28px;height:28px}
+.rec .ring{opacity:0;position:absolute;inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px);transform:rotate(-90deg);pointer-events:none}
 .rec.on .ring{opacity:1}
 .rec .ring circle{fill:none;stroke:var(--ink);stroke-width:6;stroke-linecap:round}
 .play{width:64px;height:64px;border-radius:50%;padding:0;display:grid;place-items:center}
 .play svg{width:28px;height:28px}
-.share{width:52px;height:52px;border-radius:50%;padding:0;display:grid;place-items:center}
-.share svg{width:24px;height:24px}
+.share{width:64px;height:64px;border-radius:50%;padding:0;display:grid;place-items:center}
+.share svg{width:28px;height:28px}
 .pads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .pad{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:10px;display:grid;gap:8px;justify-items:center}
 .pad h2{font-size:16px;margin:0;color:var(--mute);font-weight:600}
@@ -60,7 +60,8 @@ button:disabled{opacity:.4;cursor:default;transform:none}
 .meter{display:flex;gap:3px;height:8px}
 .meter i{width:10px;border-radius:3px;background:var(--line)}
 .meter i.on{background:var(--accent)}
-.presets{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.presets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:420px;width:100%;justify-self:center}
+.presets button{height:52px;padding:0;font-size:26px;line-height:1;display:grid;place-items:center}
 .presets button[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent)}
 .status{text-align:center;font-size:15px;color:var(--mute);margin:0;min-height:1.4em}
 .file{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
@@ -69,7 +70,7 @@ button:disabled{opacity:.4;cursor:default;transform:none}
 .micon .dot{width:10px;height:10px;border-radius:50%;background:var(--rec)}
 .micon button{min-height:32px;padding:2px 12px;font-size:14px}
 .note{font-size:14px;color:var(--mute);text-align:center;margin:0}
-@media(max-width:380px){.pads{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:380px){.pads{grid-template-columns:minmax(0,1fr)}.presets{gap:6px}}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
 </style>
 </head>
@@ -136,12 +137,12 @@ const MAX_SEC = 10;
 const PITCH_STEPS = [-12, -9, -6, -3, 0, 3, 6, 9, 12];          // semitones
 const SPEED_STEPS = [0.5, 0.6, 0.75, 0.9, 1, 1.25, 1.5, 1.75, 2];
 const PRESETS = [
-  { name: "Normal", pitch: 0, speed: 1 },
-  { name: "Chipmunk", pitch: 9, speed: 1.25 },
-  { name: "Giant", pitch: -9, speed: 0.75 },
-  { name: "Slow-mo", pitch: 0, speed: 0.5 },
-  { name: "Fast talker", pitch: 0, speed: 2 },
-  { name: "Squeak", pitch: 12, speed: 1 }
+  { name: "Normal", emoji: "🙂", pitch: 0, speed: 1 },
+  { name: "Chipmunk", emoji: "🐿️", pitch: 9, speed: 1.25 },
+  { name: "Giant", emoji: "🦕", pitch: -9, speed: 0.75 },
+  { name: "Slow-mo", emoji: "🐢", pitch: 0, speed: 0.5 },
+  { name: "Fast talker", emoji: "🐇", pitch: 0, speed: 2 },
+  { name: "Squeak", emoji: "🐭", pitch: 12, speed: 1 }
 ];
 const BAR_COLORS = ["#ffadad", "#ffc8a2", "#ffe5a0", "#caffbf", "#9bf6ff", "#a0c4ff", "#bdb2ff", "#ffc6ff"];
 
@@ -324,7 +325,7 @@ $("pitchDown").onclick = () => setFx(Math.max(0, pi - 1), si);
 $("pitchUp").onclick = () => setFx(Math.min(PITCH_STEPS.length - 1, pi + 1), si);
 $("speedDown").onclick = () => setFx(pi, Math.max(0, si - 1));
 $("speedUp").onclick = () => setFx(pi, Math.min(SPEED_STEPS.length - 1, si + 1));
-$("presets").innerHTML = PRESETS.map((q, i) => `<button type="button" data-preset="${i}" aria-pressed="false">${q.name}</button>`).join("");
+$("presets").innerHTML = PRESETS.map((q, i) => `<button type="button" data-preset="${i}" aria-pressed="false" aria-label="${q.name}" title="${q.name}">${q.emoji}</button>`).join("");
 $("presets").addEventListener("click", e => {
   const b = e.target.closest("[data-preset]"); if (!b) return; actx();
   const q = PRESETS[+b.dataset.preset];
