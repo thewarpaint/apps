@@ -61,7 +61,7 @@ button:disabled{opacity:.4;cursor:default;transform:none}
 .meter i{width:10px;border-radius:3px;background:var(--line)}
 .meter i.on{background:var(--accent)}
 .presets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:420px;width:100%;justify-self:center}
-.presets button{height:52px;padding:0;font-size:26px;line-height:1;display:grid;place-items:center}
+.presets button{width:100%;max-width:56px;aspect-ratio:1;height:auto;min-height:0;justify-self:center;border-radius:50%;padding:0;font-size:26px;line-height:1;display:grid;place-items:center}
 .presets button[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent)}
 .status{text-align:center;font-size:15px;color:var(--mute);margin:0;min-height:1.4em}
 .file{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
@@ -70,7 +70,7 @@ button:disabled{opacity:.4;cursor:default;transform:none}
 .micon .dot{width:10px;height:10px;border-radius:50%;background:var(--rec)}
 .micon button{min-height:32px;padding:2px 12px;font-size:14px}
 .note{font-size:14px;color:var(--mute);text-align:center;margin:0}
-@media(max-width:380px){.pads{grid-template-columns:minmax(0,1fr)}.presets{gap:6px}}
+@media(max-width:380px){.pads{grid-template-columns:minmax(0,1fr)}.presets{gap:6px}.presets button{font-size:22px}}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
 </style>
 </head>
