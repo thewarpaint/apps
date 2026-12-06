@@ -41,7 +41,7 @@ button:disabled{opacity:.4;cursor:default;transform:none}
 .board canvas{position:absolute;inset:0;width:100%;height:100%}
 .tag{position:absolute;left:12px;top:10px;font-size:14px;font-weight:600;color:var(--mute);background:rgba(255,253,248,.9);border-radius:999px;padding:2px 10px}
 .clock{position:absolute;right:12px;top:10px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mute)}
-.deck{display:flex;align-items:center;justify-content:center;gap:18px}
+.deck{display:flex;align-items:center;justify-content:center;gap:16px}
 .rec{position:relative;width:88px;height:88px;border-radius:50%;padding:0;border:0;background:var(--rec);color:#fff;box-shadow:0 0 0 6px #fff,0 4px 14px rgba(255,107,107,.45)}
 .rec svg{width:34px;height:34px}
 .rec .ring{opacity:0;position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);transform:rotate(-90deg);pointer-events:none}
@@ -49,6 +49,8 @@ button:disabled{opacity:.4;cursor:default;transform:none}
 .rec .ring circle{fill:none;stroke:var(--ink);stroke-width:6;stroke-linecap:round}
 .play{width:64px;height:64px;border-radius:50%;padding:0;display:grid;place-items:center}
 .play svg{width:28px;height:28px}
+.share{width:52px;height:52px;border-radius:50%;padding:0;display:grid;place-items:center}
+.share svg{width:24px;height:24px}
 .pads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .pad{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:10px;display:grid;gap:8px;justify-items:center}
 .pad h2{font-size:16px;margin:0;color:var(--mute);font-weight:600}
@@ -90,6 +92,9 @@ button:disabled{opacity:.4;cursor:default;transform:none}
     <button class="play primary" id="playBtn" aria-label="Play" title="Play">
       <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
       <svg id="pauseIcon" viewBox="0 0 24 24" hidden><rect x="6.5" y="5" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.5" fill="currentColor"/></svg>
+    </button>
+    <button class="share" id="shareBtn" aria-label="Save or share this sound" title="Save or share" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v6.5A2.5 2.5 0 007.5 21h9a2.5 2.5 0 002.5-2.5V12"/></svg>
     </button>
   </div>
   <p class="status" id="status" role="status" aria-live="polite">Tap the red button to record up to 10 seconds.</p>
@@ -144,9 +149,10 @@ let ctx = null;                                     // AudioContext, made on fir
 const actx = () => ctx || (ctx = new (window.AudioContext || window.webkitAudioContext)());
 let clip = null;                                    // { data: Float32Array mono, rate, name }
 let pi = 4, si = 4;                                 // indexes into PITCH_STEPS / SPEED_STEPS
-const rendered = new Map();                         // pitch -> object URL of the resampled clip
+const pitched = new Map();                          // pitch -> the resampled clip (Float32Array)
+const rendered = new Map();                         // "pitch|speed" -> Promise<{ url, blob }>, most recent last
+const KEEP_RENDERS = 6;
 const audio = new Audio();
-audio.preservesPitch = true; audio.mozPreservesPitch = true; audio.webkitPreservesPitch = true;
 
 /* ---- the waveform card ---- */
 const cv = $("wave"), g = cv.getContext("2d");
@@ -183,20 +189,63 @@ function draw() {
 }
 const ro = new ResizeObserver(() => { peaks = []; draw(); }); ro.observe(cv);
 
-/* ---- effects: pitch = resample the clip; speed = pitch-preserving playbackRate ---- */
-const ratio = () => 2 ** (PITCH_STEPS[pi] / 12);
-const rate = () => SPEED_STEPS[si] / ratio();       // the resampled clip lasts d/ratio; playing at speed/ratio makes it last d/speed
-async function pitchedURL() {
-  const key = PITCH_STEPS[pi];
-  if (rendered.has(key)) return rendered.get(key);
-  const r = ratio(), len = Math.ceil(clip.data.length / r);
+/* ---- effects, rendered into a WAV file so what you hear is what you save ----
+   pitch: resample the clip (higher and shorter, or lower and longer);
+   speed: then time-stretch it to the chosen length without changing the pitch (WSOLA) */
+async function resampled(p) {
+  if (pitched.has(p)) return pitched.get(p);
+  const r = 2 ** (p / 12), len = Math.ceil(clip.data.length / r);
   const off = new OfflineAudioContext(1, len, clip.rate);
   const buf = off.createBuffer(1, clip.data.length, clip.rate); buf.copyToChannel(clip.data, 0);
   const src = off.createBufferSource(); src.buffer = buf; src.playbackRate.value = r; src.connect(off.destination); src.start();
-  const out = await off.startRendering();
-  const url = URL.createObjectURL(wav(out.getChannelData(0), clip.rate));
-  rendered.set(key, url);
-  return url;
+  const out = (await off.startRendering()).getChannelData(0);
+  pitched.set(p, out);
+  return out;
+}
+// WSOLA: cut the input into 30 ms Hann-windowed grains and overlap-add them every 15 ms,
+// reading through the input `tempo` times as fast. Each grain is nudged up to 12 ms so it
+// lines up with the waveform it overlaps (best normalised correlation), which avoids the
+// phasing and clicks of a plain overlap-add. The search runs on a 4x decimated copy first.
+function stretch(x, tempo, sr) {
+  if (Math.abs(tempo - 1) < 1e-3) return x;
+  const W = Math.round(sr * 0.03) & ~1, Hs = W / 2, Ha = Hs * tempo, D = Math.round(sr * 0.012), q = 4;
+  const outLen = Math.round(x.length / tempo), out = new Float32Array(outLen + W);
+  const win = new Float32Array(W); for (let i = 0; i < W; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / W);
+  const xd = new Float32Array(Math.ceil(x.length / q)); for (let i = 0; i < xd.length; i++) xd[i] = x[i * q];
+  const at = (a, i) => i >= 0 && i < a.length ? a[i] : 0;
+  const score = (a, c, t, n, step) => {               // similarity of a[c..c+n) to a[t..t+n)
+    let xy = 0, yy = 1e-9;
+    if (c + n <= a.length && t >= 0 && t + n <= a.length) for (let i = 0; i < n; i += step) { const u = a[c + i]; xy += u * a[t + i]; yy += u * u; }
+    else for (let i = 0; i < n; i += step) { const u = at(a, c + i); xy += u * at(a, t + i); yy += u * u; }
+    return xy / Math.sqrt(yy);
+  };
+  let prev = 0;
+  for (let k = 0, o = 0; o < outLen; k++, o += Hs) {
+    let p = 0;
+    if (k > 0) {
+      const nom = Math.round(k * Ha), t = prev + Hs;  // t: where the previous grain would naturally carry on
+      let best = nom, bs = -Infinity;
+      for (let c = Math.max(0, nom - D); c <= nom + D; c += q) { const v = score(xd, Math.round(c / q), Math.round(t / q), Hs / q, 1); if (v > bs) { bs = v; best = c; } }
+      p = best; bs = -Infinity;
+      for (let c = Math.max(0, best - q); c <= best + q; c++) { const v = score(x, c, t, Hs, 2); if (v > bs) { bs = v; p = c; } }
+    }
+    for (let i = 0; i < W; i++) out[o + i] += at(x, p + i) * win[i];
+    prev = p;
+  }
+  return out.subarray(0, outLen);
+}
+function fx(p = PITCH_STEPS[pi], sp = SPEED_STEPS[si]) {
+  const key = `${p}|${sp}`, c = clip;
+  if (rendered.has(key)) { const hit = rendered.get(key); rendered.delete(key); rendered.set(key, hit); return hit; }
+  const job = (async () => {
+    const data = stretch(await resampled(p), sp / 2 ** (p / 12), c.rate);
+    const blob = wav(data, c.rate);
+    return { blob, url: URL.createObjectURL(blob) };
+  })();
+  rendered.set(key, job);
+  job.catch(() => rendered.delete(key));
+  while (rendered.size > KEEP_RENDERS) { const [k, old] = rendered.entries().next().value; rendered.delete(k); old.then(r => URL.revokeObjectURL(r.url), () => {}); }
+  return job;
 }
 function wav(data, sr) {                            // 16-bit mono PCM
   const b = new ArrayBuffer(44 + data.length * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -207,9 +256,9 @@ function wav(data, sr) {                            // 16-bit mono PCM
 }
 async function play(fromFraction = 0) {
   if (!clip) return;
-  const url = await pitchedURL();
+  const c = clip, { url } = await fx();
+  if (c !== clip) return;                           // a new clip arrived meanwhile
   if (audio.src !== url) { audio.src = url; await new Promise(r => audio.addEventListener("loadedmetadata", r, { once: true })); }
-  audio.playbackRate = rate();
   audio.currentTime = fromFraction * (audio.duration || 0);
   try { await audio.play(); } catch (e) { status("Tap Play again to hear it."); }
 }
@@ -246,7 +295,7 @@ $("board").addEventListener("keydown", e => {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!step || !audio.duration || rec) return;
   e.preventDefault();
-  audio.currentTime = Math.min(audio.duration * 0.999, Math.max(0, audio.currentTime + step * audio.playbackRate));
+  audio.currentTime = Math.min(audio.duration * 0.999, Math.max(0, audio.currentTime + step));
   draw();
 });
 
@@ -263,11 +312,11 @@ function paintPads() {
   document.querySelectorAll("[data-preset]").forEach(b => { const q = PRESETS[+b.dataset.preset]; b.setAttribute("aria-pressed", q.pitch === p && q.speed === s); });
   if (clip) $("clock").textContent = `${(clip.data.length / clip.rate).toFixed(1)} s → ${(clip.data.length / clip.rate / s).toFixed(1)} s`;
 }
-// Speed changes live; a pitch change swaps in the resampled clip and carries on from the same spot.
+// A change renders the clip with the new settings and, if it was playing, carries on from the same spot.
 async function setFx(np, ns) {
-  const pitchChanged = np !== pi; pi = np; si = ns; paintPads();
-  if (audio.paused) return;
-  if (!pitchChanged) { audio.playbackRate = rate(); return; }
+  pi = np; si = ns; paintPads();
+  if (!clip) return;
+  if (audio.paused) { fx().catch(() => {}); return; } // get it ready for Play or Share
   const at = audio.duration ? audio.currentTime / audio.duration : 0;
   audio.pause(); await play(at);
 }
@@ -286,9 +335,10 @@ $("presets").addEventListener("click", e => {
 function useClip(data, sr, name) {
   if (data.length > MAX_SEC * sr) data = data.slice(0, MAX_SEC * sr);
   stopPlay();
-  rendered.forEach(u => URL.revokeObjectURL(u)); rendered.clear(); audio.removeAttribute("src");
+  rendered.forEach(j => j.then(r => URL.revokeObjectURL(r.url), () => {})); rendered.clear(); pitched.clear(); audio.removeAttribute("src");
   clip = { data, rate: sr, name }; peaks = []; live = null;
   $("tag").textContent = name; paintPads(); draw();
+  $("shareBtn").disabled = false;
 }
 const mono = buf => { if (buf.numberOfChannels === 1) return buf.getChannelData(0); const out = new Float32Array(buf.length); for (let c = 0; c < buf.numberOfChannels; c++) { const ch = buf.getChannelData(c); for (let i = 0; i < out.length; i++) out[i] += ch[i] / buf.numberOfChannels; } return out; };
 // Cut the quiet before the first sound and after the last one. Loudness is measured in
@@ -352,7 +402,7 @@ function recUI(on) {
   $("ring").setAttribute("stroke-dasharray", "0 100");
   $("recBtn").classList.toggle("on", on);
   if (on) $("micOn").hidden = true;
-  $("playBtn").disabled = on;
+  $("playBtn").disabled = on; $("shareBtn").disabled = on;
   if (on) { $("tag").textContent = "Recording…"; $("clock").textContent = `0.0 / ${MAX_SEC} s`; }
   else if (clip) { $("tag").textContent = clip.name; paintPads(); }
 }
@@ -401,6 +451,48 @@ $("fileInput").onchange = async () => {
   const f = $("fileInput").files[0]; $("fileInput").value = ""; if (!f) return;
   try { await decode(f, f.name.replace(/\.[^.]+$/, "").slice(0, 28) || "Your sound"); status(f.size ? "Now play with pitch and speed!" : ""); play(0); }
   catch (e) { status("That file couldn't be played. Try another one."); }
+};
+
+/* ---- save or share the changed sound as a WAV file ---- */
+function soundName() {
+  const p = PITCH_STEPS[pi], sp = SPEED_STEPS[si], pre = PRESETS.find(q => q.pitch === p && q.speed === sp);
+  const base = (clip.name || "sound").replace(/[^\p{L}\p{N} _-]/gu, "").trim().replace(/\s+/g, "-").toLowerCase() || "sound";
+  const how = pre ? (pre.pitch || pre.speed !== 1 ? pre.name.toLowerCase().replace(/\s+/g, "-") : "") : `pitch${p > 0 ? "+" : ""}${p}-speed${sp}x`;
+  return `${base}${how ? "-" + how : ""}.wav`;
+}
+// claude.ai artifacts save through the host; elsewhere, phones get the share sheet
+// (Save to Files, Messages, AirDrop...) and everything else a regular download.
+const browserDownloads = {
+  async save({ filename, data }) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(data); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+};
+let downloads = null;
+if (window.claude && typeof window.claude.use === "function") {
+  window.claude.use("downloads").then(d => { downloads = d; $("shareBtn").hidden = !d; }).catch(() => {});
+} else { downloads = browserDownloads; $("shareBtn").hidden = false; }
+const phone = matchMedia("(pointer: coarse)").matches;
+$("shareBtn").onclick = async () => {
+  if (!clip || !downloads) return;
+  const btn = $("shareBtn"); btn.disabled = true;
+  try {
+    const { blob } = await fx(), filename = soundName();
+    const file = typeof File === "function" ? new File([blob], filename, { type: "audio/wav" }) : null;
+    if (downloads === browserDownloads && phone && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; }
+      catch (e) { if (e && e.name === "AbortError") return; } // otherwise fall through to a download
+    }
+    await downloads.save({ filename, data: blob });
+    status(`Saved ${filename} 🎉`);
+  } catch (err) {
+    const code = err && err.code;
+    if (code === "declined") {}
+    else if (code === "rate_limited") status("One moment, then try again.");
+    else status("Saving isn't available here.");
+  } finally { btn.disabled = !!rec; }
 };
 
 /* the built-in sample: a short marimba tune, so there's something to play with straight away */
