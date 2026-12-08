@@ -36,7 +36,7 @@ button:focus-visible,input:focus-visible,label.photo:focus-within{outline:2px so
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .photo{position:relative;width:64px;height:64px;flex:none;border-radius:4px;background:var(--card2);display:grid;place-items:center;overflow:hidden;cursor:pointer;color:var(--mute)}
 .photo input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.photo img{width:100%;height:100%;object-fit:cover}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .photo .x{position:absolute;top:2px;right:2px;min-height:0;width:22px;height:22px;padding:0;border-radius:50%;background:rgba(0,0,0,.6);font-size:13px;line-height:22px;z-index:2}
 .date{display:flex;align-items:center;gap:6px;flex:1}
 .date .step{width:44px;padding:0;font-size:22px;font-weight:600}
@@ -94,7 +94,9 @@ li.past .icon{width:40px;min-height:40px;height:40px}
 .toast button{background:none;color:var(--turq);font-weight:600}
 .warn{font-size:13px;color:var(--orange)}
 button.thumb{padding:0;min-height:0;overflow:hidden;cursor:zoom-in}
-button.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+/* pinned to the box: a percentage height doesn't resolve inside a grid button, so tall photos showed only their top */
+.thumb{position:relative;overflow:hidden}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block}
 .viewer{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;z-index:30;cursor:zoom-out}
 .viewer.open{display:flex}
 .viewer img{max-width:100%;max-height:calc(100vh - 120px);border-radius:6px;object-fit:contain}
@@ -273,7 +275,7 @@ function renderHist(){
   $('histList').innerHTML=hist.map(h=>{
     const gone=new Date(h.deleted),removed='Removed '+rel(iso(gone));
     const exp=h.exp?(diff(h.exp)<0?`expired ${fmt(h.exp)}`:`expires ${fmt(h.exp)}`):'no expiry date';
-    const th=h.photo?`<div class="thumb" aria-hidden="true"><img alt="" src="${esc(h.photo)}" style="width:100%;height:100%;object-fit:cover;border-radius:4px"></div>`
+    const th=h.photo?`<div class="thumb" aria-hidden="true"><img alt="" src="${esc(h.photo)}"></div>`
                     :`<div class="thumb" aria-hidden="true">${esc((h.name.trim()[0]||'?').toUpperCase())}</div>`;
     return `<li class="past">${th}<div class="info"><div class="name">${esc(h.name)}</div><div class="when">${esc(removed)} · ${esc(exp)}</div></div>
       <div class="acts"><button class="icon" data-restore="${esc(h.id)}" aria-label="Put ${esc(h.name)} back in the fridge" title="Put back">${ICON.restore}</button>
