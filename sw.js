@@ -7,7 +7,7 @@
 // Bump CACHE_NAME whenever sw.js or any precached file changes - the new
 // string is what makes browsers install the update and drop the old cache.
 // Versioned by the PR that ships the change, so two PRs can't collide.
-var CACHE_NAME = 'apps-v42';
+var CACHE_NAME = 'apps-v43';
 
 // How long a page navigation waits on the network before falling back to
 // the cached copy (see the fetch handler).
@@ -76,6 +76,14 @@ var PRECACHE_PATHS = [
   'mic/icons/icon-192.png',
   'mic/icons/icon-512.png',
   'mic/icons/apple-touch-icon.png',
+
+  'dance/',
+  'dance/index.html',
+  'dance/manifest.json',
+  'dance/icons/icon.svg',
+  'dance/icons/icon-192.png',
+  'dance/icons/icon-512.png',
+  'dance/icons/apple-touch-icon.png',
 
   // Redirects from the apps' old addresses, so installed apps still open offline.
   'smoking-log/',
