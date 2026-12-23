@@ -1,0 +1,14 @@
+{
+  "name": "apps-firebase",
+  "private": true,
+  "description": "Firebase rules for the apps site, and their tests. Not part of the site: nothing here is served or built.",
+  "scripts": {
+    "test": "firebase emulators:exec --only database --project demo-apps \"node --test test/*.test.js\"",
+    "deploy": "firebase deploy --only database"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.0.0",
+    "firebase-tools": "^14.0.0"
+  }
+}
