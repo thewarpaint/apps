@@ -477,7 +477,11 @@ $("opts").addEventListener("click", e => {
   const r = room.round, pick = +b.dataset.i; myPick = pick;
   log(`picked ${TOPICS[room.topic].items[pick][0]}${pick === room.rounds[r].answer ? " (right)" : " (wrong)"}`);
   renderGame();
-  if (solo) { answers = [...answers.filter(a => !(a.player === me && a.round === r)), { round: r, player: me, pick }]; renderGame(); return; }
+  if (solo) {
+    answers = [...answers.filter(a => !(a.player === me && a.round === r)), { round: r, player: me, pick }]; renderGame();
+    if (pick !== room.rounds[r].answer) say(TOPICS[room.topic].items[pick][0]);   // alone: hear what you picked; the right one just celebrates
+    return;
+  }
   answersRef().doc(`${r}-${me}`).set({ round: r, player: me, pick }).catch(err => log(`answer failed: ${err.code || err.message}`));
 });
 $("say").onclick = () => say($("wordText").textContent);
