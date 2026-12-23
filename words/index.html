@@ -71,6 +71,8 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .proto .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0}
 .proto button{min-height:36px;width:36px;padding:0}
 .proto output{min-width:1.5em;text-align:center;font-weight:700;color:var(--ink);font-size:16px}
+.proto .logbar button{width:auto;padding:0 12px;font-size:14px}
+.proto pre{margin:0 0 6px;max-height:220px;overflow:auto;background:var(--accent2);border-radius:10px;padding:8px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}.burst{display:none}.word{transition:none}}
 </style>
 </head>
@@ -108,6 +110,8 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
     <summary>Prototype</summary>
     <div class="row">Players <button id="pDown" aria-label="Fewer players">−</button><output id="pOut">4</output><button id="pUp" aria-label="More players">+</button> · the others are simulated</div>
     <div class="row">Voice: <span id="voiceOut">…</span></div>
+    <div class="row logbar">Log <button id="logCopy">Copy</button><button id="logClear">Clear</button></div>
+    <pre id="log" aria-label="Debug log"></pre>
   </details>
 </main>
 
@@ -125,6 +129,27 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 let g = null;                                       // { topic, rounds: [{ answer, options:[idx x4] }], r, mine, phase }
 let players = 4, bots = [], timers = [];
 
+/* ---- debug log, shown in the Prototype panel (newest last, last 80 lines) ---- */
+const LOG = [], T0 = performance.now();
+function log(msg) {
+  const line = `${((performance.now() - T0) / 1000).toFixed(2).padStart(7)}s  ${msg}`;
+  LOG.push(line); if (LOG.length > 80) LOG.shift();
+  try { console.log("[words]", msg); } catch (e) {}
+  const el = $("log"); if (!el) return;
+  const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
+  el.textContent = LOG.join("\n");
+  if (atEnd) el.scrollTop = el.scrollHeight;
+}
+const synthState = () => { try { const s = speechSynthesis; return `speaking=${s.speaking} pending=${s.paused ? "paused " : ""}${s.pending}`; } catch (e) { return "no synth"; } };
+const activation = () => { try { const a = navigator.userActivation; return a ? `active=${a.isActive} sticky=${a.hasBeenActive}` : "activation=?"; } catch (e) { return "activation=?"; } };
+log(`start · ${navigator.userAgent}`);
+log(`standalone=${matchMedia("(display-mode: standalone)").matches || navigator.standalone === true} · speechSynthesis=${"speechSynthesis" in window} · Utterance=${typeof SpeechSynthesisUtterance}`);
+addEventListener("error", e => log(`JS error: ${e.message} @${(e.filename || "").split("/").pop()}:${e.lineno}`));
+addEventListener("unhandledrejection", e => log(`unhandled rejection: ${e.reason && e.reason.message || e.reason}`));
+document.addEventListener("visibilitychange", () => log(`visibility=${document.visibilityState} · ${synthState()}`));
+$("logCopy").onclick = async () => { try { await navigator.clipboard.writeText(LOG.join("\n")); $("logCopy").textContent = "Copied"; } catch (e) { $("logCopy").textContent = "Can't copy"; } setTimeout(() => { $("logCopy").textContent = "Copy"; }, 1500); };
+$("logClear").onclick = () => { LOG.length = 0; $("log").textContent = ""; };
+
 /* ---- speech: the browser's voice reads the word ----
    Hardened against the usual traps: cancel() right before speak() can swallow the new
    utterance (Chrome), an utterance with no reference left can be garbage-collected before
@@ -136,7 +161,9 @@ function pickVoice() {
     const vs = speechSynthesis.getVoices(), en = v => /^en[-_]/i.test(v.lang);
     voice = vs.find(v => /^en[-_]US/i.test(v.lang) && v.localService) || vs.find(v => /^en[-_]US/i.test(v.lang)) || vs.find(en) || null;
     speechNote = vs.length ? `${voice ? voice.name : "no English voice"} (${vs.length} voices)` : "no voices loaded";
-  } catch (e) { speechNote = "unavailable"; }
+    const enCount = vs.filter(en).length;
+    log(`voices: ${vs.length} total, ${enCount} English · picked ${voice ? `"${voice.name}" ${voice.lang} local=${voice.localService} default=${voice.default}` : "none"}`);
+  } catch (e) { speechNote = "unavailable"; log(`getVoices failed: ${e.message}`); }
   speechInfo();
 }
 function speechInfo(err) {
@@ -148,24 +175,31 @@ function speechInfo(err) {
 }
 function say(text) {
   const s = window.speechSynthesis;
-  if (!s || typeof SpeechSynthesisUtterance !== "function") { speechNote = "not supported"; speechInfo("not supported"); return; }
+  if (!s || typeof SpeechSynthesisUtterance !== "function") { speechNote = "not supported"; speechInfo("not supported"); log("say: speech not supported"); return; }
+  log(`say "${text}" · ${activation()} · ${synthState()} · voice=${voice ? voice.name : "default (en-US)"}`);
   try {
-    if (s.speaking || s.pending) s.cancel();
+    if (s.speaking || s.pending) { s.cancel(); log("cancelled previous speech"); }
     s.resume();
     const u = new SpeechSynthesisUtterance(text);
     if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = "en-US";
     u.rate = 0.85; u.pitch = 1.1;
-    u.onstart = () => speechInfo("ok");
-    u.onerror = e => { if (e.error !== "interrupted" && e.error !== "canceled") speechInfo(e.error || "error"); };
+    const t = performance.now();
+    u.onstart = () => { speechInfo("ok"); log(`start "${text}" after ${Math.round(performance.now() - t)} ms`); };
+    u.onend = () => log(`end "${text}" after ${Math.round(performance.now() - t)} ms`);
+    u.onerror = e => { u._started = true; log(`error "${text}": ${e.error || "?"}`); if (e.error !== "interrupted" && e.error !== "canceled") speechInfo(e.error || "error"); };
     utter = u;                                       // keep a reference until it has played
     s.speak(u);
-  } catch (e) { speechInfo(e.message || "error"); }
+    log(`speak() called · ${synthState()}`);
+    // no start (or error) within 2 s usually means the browser dropped it silently
+    setTimeout(() => { if (utter === u && !u._started) log(`no start event 2 s after speak() · ${synthState()}`); }, 2000);
+    u.addEventListener("start", () => { u._started = true; });
+  } catch (e) { speechInfo(e.message || "error"); log(`say threw: ${e.message}`); }
 }
-try { speechSynthesis.addEventListener("voiceschanged", pickVoice); } catch (e) {}
+try { speechSynthesis.addEventListener("voiceschanged", () => { log("voiceschanged"); pickVoice(); }); } catch (e) { log(`voiceschanged unsupported: ${e.message}`); }
 
 /* ---- screens ---- */
 $("topics").innerHTML = Object.entries(TOPICS).map(([k, t]) => `<button class="topic" data-topic="${k}"><span>${t.icon}</span>${t.name}</button>`).join("");
-$("topics").addEventListener("click", e => { const b = e.target.closest("[data-topic]"); if (b) newGame(b.dataset.topic); });
+$("topics").addEventListener("click", e => { const b = e.target.closest("[data-topic]"); if (b) { log(`topic ${b.dataset.topic}`); newGame(b.dataset.topic); } });
 $("again").onclick = () => newGame(g.topic);
 function screen(name) { ["start", "game", "end"].forEach(s => { $(s).hidden = s !== name; }); }
 function dots() {
@@ -188,12 +222,12 @@ function startRound() {
   $("opts").innerHTML = rd.options.map(i => `<button class="opt" data-i="${i}" aria-pressed="false" aria-label="${t.items[i][0]}">${t.items[i][1]}</button>`).join("");
   bots = Array.from({ length: players - 1 }, () => ({ pick: null }));
   bots.forEach((b, n) => botMove(n, 1200 + Math.random() * 2800));
-  dots(); paint(); say(word);
+  dots(); paint(); log(`round ${g.r + 1}/${ROUNDS}: ${word}`); say(word);
 }
 $("say").onclick = () => say($("wordText").textContent);
 $("opts").addEventListener("click", e => {
   const b = e.target.closest("[data-i]"); if (!b || g.phase !== "play") return;
-  g.mine = +b.dataset.i; paint(); check();
+  g.mine = +b.dataset.i; log(`picked ${TOPICS[g.topic].items[g.mine][0]}${g.mine === g.rounds[g.r].answer ? " (right)" : " (wrong)"}`); paint(); check();
 });
 
 /* ---- simulated teammates: most pick right first; a wrong one tries again a bit later ---- */
@@ -228,7 +262,7 @@ function paint() {
 }
 function check() {
   if (g.phase !== "play" || counts().ok !== players) return;
-  g.phase = "win"; clearTimers(); paint();
+  g.phase = "win"; clearTimers(); paint(); log(`round ${g.r + 1}: everyone right`);
   $("word").classList.add("win");
   $("burst").innerHTML = Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2, d = 90 + Math.random() * 60; return `<span style="--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d * .7).toFixed(0)}px">${["🎉", "⭐", "✨"][i % 3]}</span>`; }).join("");
   timers.push(setTimeout(() => {
