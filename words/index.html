@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Word Team</title>
+<meta name="description" content="Hear a word, pick its picture, and move on when the whole team has it right.">
+<meta name="theme-color" content="#f6f1fb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Word Team">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+/* VOICE occasion, for kids: playful, sister of the coloring book, MicroFUN and Beat Steps
+   IDEA a picture-word flash card that the whole family answers together
+   PICTURE the card: the word large on paper, four big emoji buttons beneath it
+   COLOUR the kids apps' lavender ground, paper card, ink #3b3355, purple accent; green right, red wrong
+   TYPE Fredoka throughout
+   LAYOUT one column up to 560px: title and round dots, word card, 2x2 emoji buttons, team counts */
+/* Fredoka, self-hosted so it works offline (SIL OFL, see vendor/fredoka/OFL.txt). The file is a variable font. */
+@font-face{font-family:"Fredoka";font-style:normal;font-weight:500 700;font-display:swap;src:url(../vendor/fredoka/fredoka-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Fredoka";font-style:normal;font-weight:500 700;font-display:swap;src:url(../vendor/fredoka/fredoka-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{color-scheme:light;--ink:#3b3355;--paper:#fffdf8;--panel:#ffffff;--line:#ece6f5;--accent:#8b7fd1;--accent2:#efeafb;--bg:#f6f1fb;--mute:#7a7196;--ok:#2fb36b;--ok2:#e3f7ea;--bad:#ff6b6b;--bad2:#ffe7e7}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{font-family:"Fredoka","Arial Rounded MT Bold",system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-user-select:none;user-select:none}
+main{max-width:560px;margin:0 auto;padding-block:14px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:26px;margin:0;font-weight:700;letter-spacing:-.01em}
+button{font:inherit;font-weight:600;font-size:16px;color:var(--ink);border:2px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:active{transform:scale(.96)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.card{background:var(--paper);border-radius:18px;box-shadow:0 4px 18px rgba(80,60,130,.12)}
+.dots{display:flex;gap:5px}
+.dots i{width:12px;height:12px;border-radius:50%;background:var(--line)}
+.dots i.done{background:var(--accent)}
+.dots i.now{background:var(--paper);box-shadow:0 0 0 3px var(--accent) inset}
+.word{position:relative;min-height:170px;display:grid;place-items:center;padding:40px 16px 24px;overflow:hidden;transition:background .25s}
+.word.win{background:var(--ok2)}
+.tag{position:absolute;left:12px;top:10px;font-size:14px;font-weight:600;color:var(--mute);background:rgba(255,253,248,.9);border-radius:999px;padding:2px 10px}
+.word b{font-size:clamp(40px,12vw,64px);line-height:1.05;letter-spacing:-.01em;text-align:center;overflow-wrap:anywhere}
+.say{position:absolute;right:10px;top:8px;width:48px;height:48px;padding:0;font-size:24px;display:grid;place-items:center}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.opt{height:auto;aspect-ratio:1.35;border-radius:22px;font-size:clamp(56px,17vw,84px);line-height:1;padding:0;display:grid;place-items:center;border-width:3px;box-shadow:0 3px 0 var(--line)}
+.opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent2);box-shadow:0 0 0 4px var(--accent)}
+.opt.right{border-color:var(--ok);background:var(--ok2);box-shadow:0 0 0 4px var(--ok)}
+.opt:disabled{cursor:default}
+.team{display:flex;justify-content:center;gap:10px;min-height:52px;align-items:center;flex-wrap:wrap}
+.pill{display:flex;align-items:center;justify-content:center;gap:10px;width:96px;border-radius:999px;padding:6px 0;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;border:2px solid transparent}
+.pill.ok{background:var(--ok2);color:#1d7a47;border-color:var(--ok)}
+.pill.bad{background:var(--bad2);color:#c23b3b;border-color:var(--bad)}
+.pill i{width:16px;height:16px;border-radius:50%;flex:none}
+.pill.ok i{background:var(--ok)}.pill.bad i{background:var(--bad)}
+.pill b{min-width:1.2ch;text-align:center}
+.topics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px}
+.topic{height:auto;border-radius:18px;padding:16px 4px;display:grid;gap:6px;justify-items:center;font-size:15px;line-height:1.2}
+.topic span{font-size:clamp(40px,12vw,56px);line-height:1}
+.end{display:grid;gap:14px;justify-items:center;padding:28px 16px;text-align:center}
+.end .big{font-size:72px;line-height:1}
+.end p{margin:0;font-size:24px;font-weight:700}
+.burst{position:absolute;inset:0;pointer-events:none}
+.burst span{position:absolute;left:50%;top:55%;font-size:28px;animation:fly .9s ease-out forwards}
+@keyframes fly{from{transform:translate(-50%,-50%) scale(.4);opacity:1}to{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1.1);opacity:0}}
+.proto{font-size:14px;color:var(--mute);background:var(--panel);border:2px dashed var(--line);border-radius:14px;padding:6px 12px}
+.proto summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.proto .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0}
+.proto button{min-height:36px;width:36px;padding:0}
+.proto output{min-width:1.5em;text-align:center;font-weight:700;color:var(--ink);font-size:16px}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}.burst{display:none}.word{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>🤝 Word Team</h1>
+    <div class="dots" id="dots" aria-label="Round"></div>
+  </header>
+
+  <section class="card" id="start">
+    <div class="topics" id="topics"></div>
+  </section>
+
+  <section id="game" hidden>
+    <div style="display:grid;gap:14px">
+      <div class="card word" id="word">
+        <span class="tag" id="tag"></span>
+        <button class="say" id="say" aria-label="Say it again" title="Say it again">🔊</button>
+        <b id="wordText"></b>
+        <div class="burst" id="burst"></div>
+      </div>
+      <div class="opts" id="opts"></div>
+      <div class="team" id="team" aria-live="polite"><span class="pill ok" id="okPill"><i></i><b id="okN">0</b></span><span class="pill bad" id="badPill"><i></i><b id="badN">0</b></span></div>
+    </div>
+  </section>
+
+  <section class="card end" id="end" hidden>
+    <div class="big">🏆</div>
+    <p id="endText"></p>
+    <button class="primary" id="again">Play again</button>
+  </section>
+
+  <details class="proto">
+    <summary>Prototype</summary>
+    <div class="row">Players <button id="pDown" aria-label="Fewer players">−</button><output id="pOut">4</output><button id="pUp" aria-label="More players">+</button> · the others are simulated</div>
+  </details>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const ROUNDS = 10;
+const TOPICS = {
+  food: { name: "Fruits & veggies", icon: "🍎", items: [["Apple","🍎"],["Banana","🍌"],["Grapes","🍇"],["Strawberry","🍓"],["Watermelon","🍉"],["Pineapple","🍍"],["Cherries","🍒"],["Lemon","🍋"],["Pear","🍐"],["Peach","🍑"],["Carrot","🥕"],["Broccoli","🥦"],["Corn","🌽"],["Tomato","🍅"],["Potato","🥔"],["Mushroom","🍄"],["Avocado","🥑"],["Coconut","🥥"]] },
+  animals: { name: "Animals", icon: "🐶", items: [["Dog","🐶"],["Cat","🐱"],["Cow","🐮"],["Pig","🐷"],["Frog","🐸"],["Lion","🦁"],["Monkey","🐵"],["Elephant","🐘"],["Duck","🦆"],["Horse","🐴"],["Rabbit","🐰"],["Bear","🐻"],["Penguin","🐧"],["Fish","🐟"],["Owl","🦉"],["Turtle","🐢"],["Snake","🐍"],["Giraffe","🦒"]] },
+  vehicles: { name: "Vehicles", icon: "🚗", items: [["Car","🚗"],["Bus","🚌"],["Train","🚂"],["Plane","✈️"],["Boat","⛵"],["Bike","🚲"],["Rocket","🚀"],["Truck","🚚"],["Helicopter","🚁"],["Tractor","🚜"],["Fire truck","🚒"],["Ambulance","🚑"],["Scooter","🛴"],["Taxi","🚕"]] }
+};
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+let g = null;                                       // { topic, rounds: [{ answer, options:[idx x4] }], r, mine, phase }
+let players = 4, bots = [], timers = [];
+
+/* ---- speech: the browser's voice reads the word ---- */
+function say(text) {
+  try {
+    const s = window.speechSynthesis; if (!s) return;
+    s.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = 0.85; u.pitch = 1.1;
+    s.speak(u);
+  } catch (e) {}
+}
+
+/* ---- screens ---- */
+$("topics").innerHTML = Object.entries(TOPICS).map(([k, t]) => `<button class="topic" data-topic="${k}"><span>${t.icon}</span>${t.name}</button>`).join("");
+$("topics").addEventListener("click", e => { const b = e.target.closest("[data-topic]"); if (b) newGame(b.dataset.topic); });
+$("again").onclick = () => newGame(g.topic);
+function screen(name) { ["start", "game", "end"].forEach(s => { $(s).hidden = s !== name; }); }
+function dots() {
+  $("dots").innerHTML = g ? Array.from({ length: ROUNDS }, (_, i) => `<i class="${i < g.r || g.phase === "done" ? "done" : i === g.r ? "now" : ""}"></i>`).join("") : "";
+}
+
+function newGame(topic, r = 0, rounds) {
+  const items = TOPICS[topic].items;
+  rounds = rounds || shuffle(items.map((_, i) => i)).slice(0, ROUNDS).map(answer => ({ answer, options: shuffle([answer, ...shuffle(items.map((_, i) => i).filter(i => i !== answer)).slice(0, 3)]) }));
+  g = { topic, rounds, r, mine: null, phase: "play" };
+  screen("game"); startRound();
+}
+function startRound() {
+  clearTimers();
+  const t = TOPICS[g.topic], rd = g.rounds[g.r], [word] = t.items[rd.answer];
+  g.mine = null; g.phase = "play";
+  $("word").classList.remove("win"); $("burst").innerHTML = "";
+  $("tag").textContent = `${t.icon} ${t.name}`;
+  $("wordText").textContent = word;
+  $("opts").innerHTML = rd.options.map(i => `<button class="opt" data-i="${i}" aria-pressed="false" aria-label="${t.items[i][0]}">${t.items[i][1]}</button>`).join("");
+  bots = Array.from({ length: players - 1 }, () => ({ pick: null }));
+  bots.forEach((b, n) => botMove(n, 1200 + Math.random() * 2800));
+  dots(); paint(); say(word);
+}
+$("say").onclick = () => say($("wordText").textContent);
+$("opts").addEventListener("click", e => {
+  const b = e.target.closest("[data-i]"); if (!b || g.phase !== "play") return;
+  g.mine = +b.dataset.i; paint(); check();
+});
+
+/* ---- simulated teammates: most pick right first; a wrong one tries again a bit later ---- */
+function botMove(n, delay) {
+  timers.push(setTimeout(() => {
+    if (g.phase !== "play") return;
+    const rd = g.rounds[g.r], b = bots[n], wrong = rd.options.filter(i => i !== rd.answer);
+    const right = Math.random() < (b.pick === null ? 0.65 : 0.8);
+    b.pick = right ? rd.answer : wrong[Math.floor(Math.random() * wrong.length)];
+    if (!right) botMove(n, 2000 + Math.random() * 3000);
+    paint(); check();
+  }, delay));
+}
+function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+/* ---- team status: how many are right and wrong; the round moves on when everyone is right ---- */
+function counts() {
+  const ans = g.rounds[g.r].answer, picks = [g.mine, ...bots.map(b => b.pick)];
+  return { ok: picks.filter(p => p === ans).length, bad: picks.filter(p => p !== null && p !== ans).length, wait: picks.filter(p => p === null).length };
+}
+function paint() {
+  document.querySelectorAll(".opt").forEach(b => {
+    const i = +b.dataset.i;
+    b.setAttribute("aria-pressed", g.mine === i);
+    b.classList.toggle("right", g.phase === "win" && i === g.rounds[g.r].answer);
+    b.disabled = g.phase !== "play";
+  });
+  // always shown, at a fixed width, so nothing moves when someone answers
+  const c = counts();
+  $("okN").textContent = c.ok; $("okPill").setAttribute("aria-label", `${c.ok} right`);
+  $("badN").textContent = c.bad; $("badPill").setAttribute("aria-label", `${c.bad} wrong`);
+}
+function check() {
+  if (g.phase !== "play" || counts().ok !== players) return;
+  g.phase = "win"; clearTimers(); paint();
+  $("word").classList.add("win");
+  $("burst").innerHTML = Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2, d = 90 + Math.random() * 60; return `<span style="--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d * .7).toFixed(0)}px">${["🎉", "⭐", "✨"][i % 3]}</span>`; }).join("");
+  timers.push(setTimeout(() => {
+    if (g.r + 1 < ROUNDS) { g.r++; startRound(); }
+    else { g.phase = "done"; dots(); $("endText").textContent = `${ROUNDS} / ${ROUNDS}`; screen("end"); say("Great job, team!"); }
+  }, 1800));
+}
+
+/* ---- prototype: how many players, the rest simulated ---- */
+function setPlayers(n) {
+  players = Math.max(1, Math.min(8, n)); $("pOut").textContent = players;
+  $("pDown").disabled = players <= 1; $("pUp").disabled = players >= 8;
+  if (g && g.phase === "play") { const keep = bots.slice(0, players - 1); while (keep.length < players - 1) { keep.push({ pick: null }); botMove(keep.length - 1, 1500); } bots = keep; paint(); check(); }
+}
+$("pDown").onclick = () => setPlayers(players - 1);
+$("pUp").onclick = () => setPlayers(players + 1);
+
+/* ---- keep the game across a page reload ---- */
+window.claude?.hot?.snapshot?.(() => g && g.phase !== "done" ? { topic: g.topic, r: g.r, rounds: g.rounds, players } : {});
+const boot = d => { setPlayers(d && d.players || 4); if (d && d.topic && TOPICS[d.topic]) newGame(d.topic, d.r, d.rounds); else screen("start"); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+<script>
+// Offline support: one service worker for the whole site (see sw.js).
+if ("serviceWorker" in navigator) {
+  addEventListener("load", () => navigator.serviceWorker.register("../sw.js").catch(e => console.warn("SW registration failed", e)));
+}
+</script>
+</body>
+</html>
