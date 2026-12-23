@@ -17,6 +17,8 @@ Never rename a storage key without migrating the data, or users lose it.
 
 `smoking-log/` and `fridge-tracker/` are redirect stubs to the apps' current addresses, and are precached. Keep them: bookmarks and already-installed home-screen apps still use the old URLs, and on iOS reinstalling from a new URL starts with empty storage. Leave the same kind of stub whenever you move an app.
 
+`firebase/` holds the one Firebase project's Realtime Database rules (each app under its own top-level key; only `words/` so far), their emulator tests (`npm test`, needs Java) and `README.md` with the console setup, web config and Word Team data model. It isn't part of the site and isn't precached. Change the rules only together with a test.
+
 Plans for work not yet started live in `docs/`. `docs/fridge-notifications-plan.md` covers daily expiry notifications for Fridge: Firebase, Cloudflare and no-server options, plus open decisions. It isn't implemented yet, so read it before starting that work.
 
 ## Conventions
