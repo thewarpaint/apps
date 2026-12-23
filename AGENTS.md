@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Small single-page apps, each a self-contained `index.html` (inline CSS and JS) in its own directory, with no build step and no dependencies. The root `index.html` lists the utilities (fridge, meds, smoking, temperature) and, under "For kids", links to `games/`. `games/` is the kids' index, in their theme (lavender, Fredoka, 2-column cards), linking to dance, coloring, mic and words with `../` URLs. It's installable on its own, and its footer links back to "All apps". A new kids' game goes on `games/`, a new utility on the root page.
+Small single-page apps, each a self-contained `index.html` (inline CSS and JS) in its own directory, with no build step and no dependencies. The root `index.html` lists the utilities (fridge, meds, smoking, temperature) and, under "For kids", links to `games/`. `games/` is the kids' index, in their theme (lavender, Fredoka, 2-column cards), linking to dance, coloring, mic and words with `../` URLs. It's installable on its own, and its footer links back to "All apps". Each game's title starts with a round back button (`.back`, a chevron) to `../games/`. A new kids' game goes on `games/`, a new utility on the root page.
 
 | Dir | App | Storage |
 |---|---|---|

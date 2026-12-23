@@ -62,12 +62,17 @@ button:disabled{opacity:.4;cursor:default;transform:none}
 .seg button[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent)}
 @media(max-width:380px){.pads{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
+/* back to the games index */
+.back{display:inline-grid;place-items:center;width:36px;height:36px;margin-right:8px;border-radius:50%;background:#fff;border:2px solid #ece6f5;color:#3b3355;vertical-align:middle;-webkit-tap-highlight-color:transparent}
+.back svg{width:20px;height:20px}
+.back:focus-visible{outline:3px solid #8b7fd1;outline-offset:2px}
+.back:active{transform:scale(.94)}
 </style>
 </head>
 <body>
 
 <main>
-  <h1>🕺 Beat Steps</h1>
+  <h1><a class="back" href="../games/" aria-label="Back to Games" title="Games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>🕺 Beat Steps</h1>
 
   <div class="card track" id="track" aria-label="Steps">
     <div class="spot" id="spot"></div>
