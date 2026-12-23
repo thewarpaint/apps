@@ -107,6 +107,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   <details class="proto">
     <summary>Prototype</summary>
     <div class="row">Players <button id="pDown" aria-label="Fewer players">−</button><output id="pOut">4</output><button id="pUp" aria-label="More players">+</button> · the others are simulated</div>
+    <div class="row">Voice: <span id="voiceOut">…</span></div>
   </details>
 </main>
 
@@ -124,15 +125,43 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 let g = null;                                       // { topic, rounds: [{ answer, options:[idx x4] }], r, mine, phase }
 let players = 4, bots = [], timers = [];
 
-/* ---- speech: the browser's voice reads the word ---- */
-function say(text) {
+/* ---- speech: the browser's voice reads the word ----
+   Hardened against the usual traps: cancel() right before speak() can swallow the new
+   utterance (Chrome), an utterance with no reference left can be garbage-collected before
+   it plays (Chrome), the voice list loads late (Chrome, Android), and the engine can stay
+   paused (Safari). Failures show as 🔇 and in the Prototype panel instead of silence. */
+let voice = null, utter = null, speechNote = "";
+function pickVoice() {
   try {
-    const s = window.speechSynthesis; if (!s) return;
-    s.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = 0.85; u.pitch = 1.1;
-    s.speak(u);
-  } catch (e) {}
+    const vs = speechSynthesis.getVoices(), en = v => /^en[-_]/i.test(v.lang);
+    voice = vs.find(v => /^en[-_]US/i.test(v.lang) && v.localService) || vs.find(v => /^en[-_]US/i.test(v.lang)) || vs.find(en) || null;
+    speechNote = vs.length ? `${voice ? voice.name : "no English voice"} (${vs.length} voices)` : "no voices loaded";
+  } catch (e) { speechNote = "unavailable"; }
+  speechInfo();
 }
+function speechInfo(err) {
+  if (err) speechNote = speechNote.replace(/ · .*$/, "") + (err === "ok" ? " · spoke" : ` · ${err}`);
+  $("voiceOut").textContent = speechNote;
+  const bad = !!err && err !== "ok";
+  $("say").textContent = bad ? "🔇" : "🔊";
+  $("say").title = bad ? `No sound: ${err}` : "Say it again";
+}
+function say(text) {
+  const s = window.speechSynthesis;
+  if (!s || typeof SpeechSynthesisUtterance !== "function") { speechNote = "not supported"; speechInfo("not supported"); return; }
+  try {
+    if (s.speaking || s.pending) s.cancel();
+    s.resume();
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = "en-US";
+    u.rate = 0.85; u.pitch = 1.1;
+    u.onstart = () => speechInfo("ok");
+    u.onerror = e => { if (e.error !== "interrupted" && e.error !== "canceled") speechInfo(e.error || "error"); };
+    utter = u;                                       // keep a reference until it has played
+    s.speak(u);
+  } catch (e) { speechInfo(e.message || "error"); }
+}
+try { speechSynthesis.addEventListener("voiceschanged", pickVoice); } catch (e) {}
 
 /* ---- screens ---- */
 $("topics").innerHTML = Object.entries(TOPICS).map(([k, t]) => `<button class="topic" data-topic="${k}"><span>${t.icon}</span>${t.name}</button>`).join("");
@@ -219,6 +248,7 @@ $("pUp").onclick = () => setPlayers(players + 1);
 
 /* ---- keep the game across a page reload ---- */
 window.claude?.hot?.snapshot?.(() => g && g.phase !== "done" ? { topic: g.topic, r: g.r, rounds: g.rounds, players } : {});
+pickVoice();
 const boot = d => { setPlayers(d && d.players || 4); if (d && d.topic && TOPICS[d.topic]) newGame(d.topic, d.r, d.rounds); else screen("start"); };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
