@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Small single-page apps, each a self-contained `index.html` (inline CSS and JS) in its own directory, with no build step and no dependencies. The root `index.html` links to every app.
+Small single-page apps, each a self-contained `index.html` (inline CSS and JS) in its own directory, with no build step and no dependencies. The root `index.html` lists the utilities (fridge, meds, smoking, temperature) and, under "For kids", links to `games/`. `games/` is the kids' index, in their theme (lavender, Fredoka, 2-column cards), linking to dance, coloring, mic and words with `../` URLs. It's installable on its own, and its footer links back to "All apps". A new kids' game goes on `games/`, a new utility on the root page.
 
 | Dir | App | Storage |
 |---|---|---|
@@ -43,7 +43,7 @@ Plans for work not yet started live in `docs/`. `docs/fridge-notifications-plan.
   1. Create the directory with `index.html`, `manifest.json` and `icons/`.
   2. Copy the head tags and registration script from an existing app.
   3. Add `<app>/icons` to `DIRS` in `tools/build-icons.js` and run it.
-  4. Add the app's files to `PRECACHE_PATHS`, bump `CACHE_NAME`, and link the app from the root `index.html`. That list shows each app's `icons/icon.svg` and is sorted a–z by name, so insert the new card in order.
+  4. Add the app's files to `PRECACHE_PATHS`, bump `CACHE_NAME`, and link the app from the root `index.html` (utilities) or `games/index.html` (kids' games). Both lists show each app's `icons/icon.svg` and are sorted a–z by name, so insert the new card in order.
 - **iOS:** a home-screen app has its own storage, separate from Safari's. It's also exempt from Safari's 7-day data deletion.
 
 ## Coloring book specifics
