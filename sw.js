@@ -7,7 +7,7 @@
 // Bump CACHE_NAME whenever sw.js or any precached file changes - the new
 // string is what makes browsers install the update and drop the old cache.
 // Versioned by the PR that ships the change, so two PRs can't collide.
-var CACHE_NAME = 'apps-v51';
+var CACHE_NAME = 'apps-v52';
 
 // How long a page navigation waits on the network before falling back to
 // the cached copy (see the fetch handler).
@@ -60,6 +60,7 @@ var PRECACHE_PATHS = [
   'coloring/images/trolls.png',
   'coloring/images/spidey.jpg',
   'coloring/images/pikachu.jpg',
+  'coloring/images/bluey.jpg',
 
   'temperature/',
   'temperature/index.html',
